@@ -6,11 +6,13 @@ import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -61,7 +63,7 @@ public class SchemaContextEdgeCoverageTest
     {
         SchemaContext     context = SchemaContext.load("configured/device.json", "configured/geo.yml");
         Schema.SchemaField point    = Schema.SchemaField.schemaField("point", "geo.GpsPoint");
-        point.resolvedSchemaRef("geo.GpsPoint");
+        point.setResolvedSchemaRef("geo.GpsPoint");
         Schema standalone = new Schema("device", "Device", ByteOrder.LITTLE_ENDIAN,
                                        List.of(Schema.SchemaField.bytesField("head", 3), point));
 
@@ -70,27 +72,64 @@ public class SchemaContextEdgeCoverageTest
     }
 
     @Test
-    public void viewRejectsFixedArrayOfVariableLengthSchemasWithoutConsumingInput() throws Exception
+    public void reportsVariableSizeOfStandaloneFlexibleSchemaArray()
     {
-        Path temp = Files.createTempFile("nested-flexible-schema", ".json");
+        SchemaContext context = SchemaContext.load("configured/packet.yaml");
+        Schema.SchemaField rows = Schema.SchemaField.schemaArray("rows", "geo.GpsPoint", null, true);
+        Schema standalone = new Schema("packet", "Batch", ByteOrder.BIG_ENDIAN,
+                                       List.of(Schema.SchemaField.bytesField("head", 3), rows));
+
+        assertEquals(-1, context.fixedFieldSizeOf(rows));
+        assertEquals(-1, context.fixedSizeOf(standalone));
+    }
+
+    @Test
+    public void rejectsNonTrailingAndRepeatedNestedFlexibleArraysOnLoad()
+    {
+        for (String fields : List.of(
+                "<field name='child' struct='Child'/><field name='checksum' type='CuChar'/>",
+                "<field name='child' struct='Child'/><field name='other' struct='Child'/>",
+                "<field name='children' struct='Child' array='2'/>",
+                "<field name='children' struct='Child' array='*'/>")) {
+            assertThrows(fields, StructDefinitionException.class, () -> loadNestedPacket(fields));
+        }
+    }
+
+    @Test
+    public void roundTripsSingleNestedFlexibleTail() throws IOException
+    {
+        SchemaContext context = loadNestedPacket("<field name='header' type='CuChar'/>"
+                                                 + "<field name='children' struct='Child' array='1'/>");
+        SchemaSerializer serializer = context.serializer("packet.Batch");
+        ByteBuf input = Unpooled.buffer().writeInt(0x11223344);
+        ByteBuf output = Unpooled.buffer();
+        try {
+            Map<String, Object> decoded = serializer.doDeserialize(input);
+            assertEquals(Map.of("header", (short) 0x11, "children",
+                                List.of(Map.of("data", Map.of("head", (short) 0x22, "tail", List.of(0x3344))))), decoded);
+            assertEquals(0, input.readableBytes());
+            assertEquals(-1, context.fixedSizeOf(serializer.getSchema()));
+            serializer.doSerialize(decoded, output);
+            assertEquals(4, output.readableBytes());
+            assertEquals(0x11223344, output.readInt());
+        }
+        finally {
+            input.release();
+            output.release();
+        }
+    }
+
+    private static SchemaContext loadNestedPacket(String fields) throws IOException
+    {
+        Path temp = Files.createTempFile("nested-flexible-schema", ".xml");
         try {
             Files.writeString(temp, """
-                    {"namespace":"packet","structs":[{"name":"Batch","fields":[
-                      {"name":"entries","struct":"device.Flexible","array":2}
-                    ]}]}
-                    """, StandardCharsets.UTF_8);
-            SchemaContext context = SchemaContext.load(temp.toString(), "configured/device.json", "configured/geo.yml");
-            SchemaSerializer serializer = context.serializer("packet.Batch");
-
-            ByteBuf source = Unpooled.buffer().writeLong(0);
-            try {
-                assertEquals(-1, context.fixedSizeOf(serializer.getSchema()));
-                assertThrows(SerializeException.class, () -> serializer.view(source));
-                assertEquals(0, source.readerIndex());
-            }
-            finally {
-                source.release();
-            }
+                    <structs namespace="packet">
+                        <struct name="Batch">%s</struct>
+                        <struct name="Child"><field name="data" struct="device.Flexible"/></struct>
+                    </structs>
+                    """.formatted(fields), StandardCharsets.UTF_8);
+            return SchemaContext.load(temp.toString(), "configured/device.json", "configured/geo.yml");
         }
         finally {
             Files.deleteIfExists(temp);
@@ -123,7 +162,7 @@ public class SchemaContextEdgeCoverageTest
         try {
             Files.writeString(temp, """
                     {"namespace":"overflow","structs":[{"name":"Large","fields":[
-                      {"name":"values","type":"cint","array":536870912}
+                      {"name":"values","type":"CInt","array":536870912}
                     ]}]}
                     """, StandardCharsets.UTF_8);
 

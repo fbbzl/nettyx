@@ -5,6 +5,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.handler.ChannelAdvice.InboundAdvice;
@@ -13,6 +14,7 @@ import org.junit.Test;
 
 import java.net.InetSocketAddress;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 
@@ -189,5 +191,51 @@ public class ChannelAdviceTest {
 
         assertTrue(failures.get() >= 1);
         channel.finishAndReleaseAll();
+    }
+
+    @Test
+    public void simpleOutboundHandlerForwardsWriteWithVoidPromise() {
+        AtomicInteger failures = new AtomicInteger();
+        EmbeddedChannel channel = new EmbeddedChannel(new OutboundAdvice.SimpleOutboundExceptionHandler(
+                (ctx, error) -> failures.incrementAndGet()));
+        ByteBuf message = Unpooled.buffer().writeByte(1);
+
+        try {
+            channel.writeAndFlush(message, channel.voidPromise());
+            channel.checkException();
+            assertSame(message, channel.outboundMessages().peek());
+            assertEquals(0, failures.get());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    public void simpleOutboundHandlerObservesFailedWriteWithVoidPromise() {
+        IllegalStateException failure = new IllegalStateException("write rejected");
+        AtomicReference<Throwable> callbackFailure = new AtomicReference<>();
+        AtomicReference<Throwable> pipelineFailure = new AtomicReference<>();
+        EmbeddedChannel channel = new EmbeddedChannel(new ChannelOutboundHandlerAdapter() {
+            @Override
+            public void write(ChannelHandlerContext ctx, Object message, ChannelPromise promise) {
+                ReferenceCountUtil.release(message);
+                promise.setFailure(failure);
+            }
+        }, new ChannelInboundHandlerAdapter() {
+            @Override
+            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                pipelineFailure.set(cause);
+            }
+        }, new OutboundAdvice.SimpleOutboundExceptionHandler((ctx, error) -> callbackFailure.set(error)));
+        ByteBuf message = Unpooled.buffer().writeByte(1);
+
+        try {
+            channel.writeAndFlush(message, channel.voidPromise());
+            assertSame(failure, callbackFailure.get());
+            assertSame(failure, pipelineFailure.get());
+            assertEquals(0, message.refCnt());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
     }
 }

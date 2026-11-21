@@ -5,12 +5,14 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.buffer.UnpooledHeapByteBuf;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.DecoderException;
 import org.fz.nettyx.codec.EscapeCodec.EscapeMap;
 import org.junit.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.*;
@@ -77,6 +79,48 @@ public class EscapeCodecTest {
         encoded.release();
 
         assertFalse(channel.finish());
+    }
+
+    @Test
+    public void emptyDecoderMapPassesThroughInputAndReleasesIt() {
+        ConsumingEscapeDecoder decoder = new ConsumingEscapeDecoder(new EscapeMap());
+        EmbeddedChannel channel = new EmbeddedChannel(decoder);
+        byte[] original = {0x01, 0x02, 0x03};
+        ByteBuf input = Unpooled.wrappedBuffer(original);
+        try {
+            assertTrue(channel.writeInbound(input));
+            assertEquals(original.length, decoder.consumedBytes());
+
+            ByteBuf decoded = channel.readInbound();
+            assertNotNull(decoded);
+            assertArrayEquals(original, ByteBufUtil.getBytes(decoded));
+            assertEquals(1, decoded.refCnt());
+            decoded.release();
+            assertEquals(0, decoded.refCnt());
+            assertNull(channel.readInbound());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    public void emptyEncoderMapPassesThroughInputBytes() {
+        EmbeddedChannel channel = new EmbeddedChannel(new EscapeCodec.EscapeEncoder(new EscapeMap()));
+        byte[] original = {0x01, 0x02, 0x03};
+        ByteBuf input = Unpooled.wrappedBuffer(original);
+        try {
+            assertTrue(channel.writeOutbound(input));
+            assertEquals(0, input.refCnt());
+
+            ByteBuf encoded = channel.readOutbound();
+            assertNotNull(encoded);
+            assertArrayEquals(original, ByteBufUtil.getBytes(encoded));
+            assertEquals(1, encoded.refCnt());
+            encoded.release();
+            assertEquals(0, encoded.refCnt());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
     }
 
     @Test
@@ -450,6 +494,29 @@ public class EscapeCodecTest {
             }
         } finally {
             channel.finishAndReleaseAll();
+        }
+    }
+
+    private static final class ConsumingEscapeDecoder extends EscapeCodec.EscapeDecoder
+    {
+        private int consumedBytes;
+
+        private ConsumingEscapeDecoder(EscapeMap map)
+        {
+            super(map);
+        }
+
+        @Override
+        protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out)
+        {
+            int readerIndex = in.readerIndex();
+            super.decode(ctx, in, out);
+            consumedBytes += in.readerIndex() - readerIndex;
+        }
+
+        private int consumedBytes()
+        {
+            return consumedBytes;
         }
     }
 }

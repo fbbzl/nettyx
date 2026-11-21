@@ -41,15 +41,14 @@ public class ChannelAdvice {
         private static final InternalLogger log = InternalLoggerFactory.getInstance(InboundAdvice.class);
 
         final Channel channel;
-        ChannelHandlerContextAction
-                whenChannelRegister,
-                whenChannelUnRegister,
-                whenChannelActive,
-                whenChannelInactive,
-                whenWritabilityChanged,
-                whenChannelReadComplete;
-        ChannelReadAction      whenChannelRead;
-        ChannelExceptionAction whenExceptionCaught;
+        ChannelHandlerContextAction whenChannelRegister;
+        ChannelHandlerContextAction whenChannelUnRegister;
+        ChannelHandlerContextAction whenChannelActive;
+        ChannelHandlerContextAction whenChannelInactive;
+        ChannelHandlerContextAction whenWritabilityChanged;
+        ChannelHandlerContextAction whenChannelReadComplete;
+        ChannelReadAction           whenChannelRead;
+        ChannelExceptionAction      whenExceptionCaught;
 
         /** Observes inbound messages before automatic forwarding; the callback must not forward or release the message. */
         public final InboundAdvice whenChannelRead(ChannelReadAction action)
@@ -139,11 +138,12 @@ public class ChannelAdvice {
         {
             log.debug("channel read, remote-address is [{}], local-address is [{}], message is [{}]",
                       ctx.channel().remoteAddress(), ctx.channel().localAddress(), msg);
+            boolean advised = false;
             try {
                 invokeAction(whenChannelRead, ctx, msg);
-            } catch (Exception | Error failure) {
-                ReferenceCountUtil.safeRelease(msg);
-                throw failure;
+                advised = true;
+            } finally {
+                if (!advised) ReferenceCountUtil.safeRelease(msg);
             }
             super.channelRead(ctx, msg);
         }
@@ -193,11 +193,14 @@ public class ChannelAdvice {
         private static final InternalLogger log = InternalLoggerFactory.getInstance(OutboundAdvice.class);
 
         final Channel channel;
-        ChannelBindAction    whenBind;
-        ChannelConnectAction whenConnect;
-        ChannelPromiseAction whenDisconnect, whenClose, whenDeregister;
-        ChannelHandlerContextAction whenRead, whenFlush;
-        ChannelWriteAction whenWrite;
+        ChannelBindAction           whenBind;
+        ChannelConnectAction        whenConnect;
+        ChannelPromiseAction        whenDisconnect;
+        ChannelPromiseAction        whenClose;
+        ChannelPromiseAction        whenDeregister;
+        ChannelHandlerContextAction whenRead;
+        ChannelHandlerContextAction whenFlush;
+        ChannelWriteAction          whenWrite;
 
         /** Observes outbound messages before automatic forwarding; the callback must not forward or release the message. */
         public final OutboundAdvice whenWrite(ChannelWriteAction action)
@@ -300,11 +303,12 @@ public class ChannelAdvice {
         {
             log.debug("channel write, remote-address is [{}], local-address is [{}]", ctx.channel().remoteAddress(),
                       ctx.channel().localAddress());
+            boolean advised = false;
             try {
                 invokeAction(whenWrite, ctx, msg, promise);
-            } catch (Exception | Error failure) {
-                ReferenceCountUtil.safeRelease(msg);
-                throw failure;
+                advised = true;
+            } finally {
+                if (!advised) ReferenceCountUtil.safeRelease(msg);
             }
             super.write(ctx, msg, promise);
         }
@@ -383,13 +387,14 @@ public class ChannelAdvice {
                     Object                msg,
                     ChannelPromise        promise) throws Exception
             {
-                promise.addListener(cf -> {
+                ChannelPromise writePromise = promise.unvoid();
+                writePromise.addListener(cf -> {
                     if (cf.cause() != null) {
                         log.error("exception occur while writing, message is [{}]", msg, cf.cause());
                         invokeAction(whenExceptionCaught, ctx, cf.cause());
                     }
                 });
-                super.write(ctx, msg, promise);
+                super.write(ctx, msg, writePromise);
             }
 
             static ChannelFutureListener failureListener(ChannelHandlerContext ctx, ChannelExceptionAction whenExceptionCaught)

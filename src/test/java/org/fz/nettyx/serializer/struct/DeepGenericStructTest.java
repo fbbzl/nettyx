@@ -4,12 +4,14 @@ import com.google.common.reflect.TypeParameter;
 import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,13 +34,14 @@ import static org.junit.Assert.*;
  * @since 2026-11-11
  */
 @RunWith(Parameterized.class)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class DeepGenericStructTest {
 
     @Parameterized.Parameters(name = "depth={0}, leaf={1}")
     public static Iterable<Object[]> cases() {
         List<Object[]> cases = new ArrayList<>();
         for (int depth : new int[]{1, 2, 4, 8, 16}) {
-            for (Class<?> leaf : new Class<?>[]{cchar.class, cint.class, clong4.class}) {
+            for (Class<?> leaf : new Class<?>[]{CChar.class, CInt.class, CLong4.class}) {
                 cases.add(new Object[]{depth, leaf});
             }
         }
@@ -50,9 +53,9 @@ public class DeepGenericStructTest {
         new StructContext("org.fz.nettyx.codec.model");
     }
 
-    private final int depth;
-    private final Class<?> leafClass;
-    private final Type root;
+    int depth;
+    Class<?> leafClass;
+    Type root;
 
     public DeepGenericStructTest(int depth, Class<?> leafClass) {
         this.depth = depth;
@@ -116,7 +119,7 @@ public class DeepGenericStructTest {
             assertArrayEquals(new byte[expectedBytes().length], zeros);
 
             Object decoded = StructSerializer.toStruct(root, output);
-            Object zero = leafClass == cchar.class ? (Object) Byte.valueOf((byte) 0) : Integer.valueOf(0);
+            Object zero = leafClass == CChar.class ? (Object) Byte.valueOf((byte) 0) : Integer.valueOf(0);
             assertLeaf(decoded, zero);
             assertEquals(0, output.readableBytes());
         }
@@ -150,14 +153,14 @@ public class DeepGenericStructTest {
     }
 
     private Basic<?> leafValue() {
-        if (leafClass == cchar.class) return new cchar(-91);
-        if (leafClass == cint.class) return new cint(0x12345678);
-        return new clong4(-123456789);
+        if (leafClass == CChar.class) return new CChar(-91);
+        if (leafClass == CInt.class) return new CInt(0x12345678);
+        return new CLong4(-123456789);
     }
 
     private byte[] expectedBytes() {
-        if (leafClass == cchar.class) return new byte[]{(byte) -91};
-        int value = leafClass == cint.class ? 0x12345678 : -123456789;
+        if (leafClass == CChar.class) return new byte[]{(byte) -91};
+        int value = leafClass == CInt.class ? 0x12345678 : -123456789;
         return ByteBuffer.allocate(4).order(ByteOrder.nativeOrder()).putInt(value).array();
     }
 

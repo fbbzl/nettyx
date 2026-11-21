@@ -10,6 +10,8 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 
 import java.io.EOFException;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 
 /**
@@ -20,7 +22,7 @@ import java.io.IOException;
  * @since 2024/3/27 14:27
  */
 
-@SuppressWarnings("deprecation")
+@SuppressWarnings({"deprecation", "java:S110"})
 public abstract class EnhancedOioByteStreamChannel extends OioByteStreamChannel {
 
     private static final InternalLogger log = InternalLoggerFactory.getInstance(EnhancedOioByteStreamChannel.class);
@@ -45,8 +47,11 @@ public abstract class EnhancedOioByteStreamChannel extends OioByteStreamChannel 
     protected int doReadBytes(ByteBuf buf)
     {
         try {
-            // check before use, it will avoid blocking
-            if (available() > 0) return super.doReadBytes(buf);
+            int ready = available();
+            if (ready > 0) return super.doReadBytes(buf);
+            if (ready < 0) return -1;
+            // Netty immediately retries an empty OIO read on this channel's dedicated thread.
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
             return 0;
         } catch (EOFException e) {
             log.debug("doReadBytes reached EOF", e);

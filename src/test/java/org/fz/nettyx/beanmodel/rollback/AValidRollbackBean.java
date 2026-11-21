@@ -3,7 +3,7 @@ package org.fz.nettyx.beanmodel.rollback;
 import lombok.Getter;
 import lombok.Setter;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Provides a valid struct whose tentative registration is rolled back after the scan fails.
@@ -16,5 +16,5 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
 @Getter
 @Setter
 public class AValidRollbackBean {
-    private cint value;
+    private CInt value;
 }

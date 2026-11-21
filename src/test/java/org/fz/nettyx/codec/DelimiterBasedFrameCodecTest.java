@@ -152,6 +152,27 @@ public class DelimiterBasedFrameCodecTest {
     }
 
     @Test
+    public void stillDecodesAfterRemovingOutboundHandler() {
+        ByteBuf delimiter = Unpooled.directBuffer(2).writeShort(0x1234);
+        DelimiterBasedFrameCodec codec = new DelimiterBasedFrameCodec(1024, delimiter);
+        delimiter.release();
+        EmbeddedChannel channel = new EmbeddedChannel(codec);
+        try {
+            codec.removeOutboundHandler();
+            assertTrue(channel.writeInbound(Unpooled.buffer(3).writeByte('A').writeShort(0x1234)));
+            ByteBuf frame = channel.readInbound();
+            try {
+                assertEquals(1, frame.readableBytes());
+                assertEquals('A', frame.readByte());
+            } finally {
+                frame.release();
+            }
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
     public void testEncodeMultipleMessages() {
         ByteBuf delimiter = Unpooled.wrappedBuffer(new byte[]{DELIMITER});
         EmbeddedChannel channel = new EmbeddedChannel(

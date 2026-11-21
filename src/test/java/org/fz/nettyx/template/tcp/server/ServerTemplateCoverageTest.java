@@ -3,7 +3,8 @@ package org.fz.nettyx.template.tcp.server;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.EventLoopGroup;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.ServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import org.junit.Test;
@@ -20,6 +21,29 @@ import static org.junit.Assert.assertThrows;
  * @since 2026-09-14
  */
 public class ServerTemplateCoverageTest {
+
+    @Test
+    public void rejectsInvalidPortsBeforeCreatingEventLoops()
+    {
+        for (int port : new int[]{-1, 65_536}) {
+            assertThrows(IllegalArgumentException.class, () -> new ServerTemplate<NioSocketChannel>(port) {
+                @Override
+                protected EventLoopGroup childEventLoopGroup() {
+                    throw new AssertionError("child event loop allocated for an invalid port");
+                }
+
+                @Override
+                protected EventLoopGroup parentEventLoopGroup() {
+                    throw new AssertionError("parent event loop allocated for an invalid port");
+                }
+
+                @Override
+                protected ChannelInitializer<NioSocketChannel> childChannelInitializer() {
+                    throw new AssertionError("child initializer requested for an invalid port");
+                }
+            });
+        }
+    }
 
     @Test
     public void bindsAndShutsDownUsingConfiguredEventLoops() throws Exception {
@@ -59,7 +83,7 @@ public class ServerTemplateCoverageTest {
      * @version 1.0
      * @since 2026-09-14
      */
-    private static final class TestServer extends ServerTemplate {
+    private static final class TestServer extends ServerTemplate<NioSocketChannel> {
         private TestServer(int port) {
             super(port);
         }
@@ -89,7 +113,7 @@ public class ServerTemplateCoverageTest {
      * @version 1.0
      * @since 2026-11-14
      */
-    private static final class FailingServer extends ServerTemplate
+    private static final class FailingServer extends ServerTemplate<NioSocketChannel>
     {
         private volatile ServerSocketChannel created;
 
@@ -98,8 +122,8 @@ public class ServerTemplateCoverageTest {
             super(0);
         }
 
-        @Override protected EventLoopGroup parentEventLoopGroup() { return new NioEventLoopGroup(1); }
-        @Override protected EventLoopGroup childEventLoopGroup() { return new NioEventLoopGroup(1); }
+        @Override protected EventLoopGroup parentEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
+        @Override protected EventLoopGroup childEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
         @Override protected ChannelInitializer<NioSocketChannel> childChannelInitializer() {
             return new ChannelInitializer<>() { @Override protected void initChannel(NioSocketChannel channel) { } };
         }

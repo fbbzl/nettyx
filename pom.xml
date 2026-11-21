@@ -34,7 +34,7 @@
     </licenses>
 
     <properties>
-        <revision>2.6.34</revision>
+        <revision>2.6.35</revision>
 
         <!--build-->
         <java.version>21</java.version>
@@ -59,9 +59,6 @@
         <!--comm-->
         <jSerialComm.version>2.11.4</jSerialComm.version>
         <rxtx.version>2.1.7</rxtx.version>
-
-        <!--bluetooth-->
-        <bluecove.version>2.1.1</bluecove.version>
 
         <!--util-->
         <erwin.version>1.2.16</erwin.version>
@@ -88,13 +85,6 @@
                     <artifactId>netty-transport-rxtx</artifactId>
                 </exclusion>
             </exclusions>
-        </dependency>
-
-        <dependency>
-            <groupId>io.ultreia</groupId>
-            <artifactId>bluecove</artifactId>
-            <version>${bluecove.version}</version>
-            <optional>true</optional>
         </dependency>
 
         <dependency>
@@ -246,12 +236,9 @@
                         <configuration>
                             <excludes>
                                 <!-- Hardware/driver adapters require physical devices and are not unit-testable. -->
-                                <exclude>org/fz/nettyx/channel/bluetooth/**</exclude>
                                 <exclude>org/fz/nettyx/channel/serial/**</exclude>
                                 <exclude>org/fz/nettyx/channel/enhanced/**</exclude>
                                 <exclude>org/fz/nettyx/util/CommPorts*</exclude>
-                                <exclude>org/fz/nettyx/util/BtFinder*</exclude>
-                                <exclude>org/fz/nettyx/template/bluetooth/**</exclude>
                                 <exclude>org/fz/nettyx/template/serial/**</exclude>
                                 <!-- SSL certificate material is external configuration and is not unit-test scope. -->
                                 <exclude>org/fz/nettyx/ssl/**</exclude>

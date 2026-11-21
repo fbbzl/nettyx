@@ -9,7 +9,7 @@
 
 <p align="center">
   <b>🚀 基于 Netty 的极简开发框架</b><br>
-  <sub>轻量 · 高效 · 开箱即用 — 支持 TCP、串口、蓝牙</sub>
+  <sub>轻量 · 高效 · 开箱即用 — 支持 TCP、串口</sub>
 </p>
 
 ---
@@ -19,10 +19,9 @@
 | | 特性 | 说明 |
 |---|------|------|
 | ⚡ | **超轻量** | Netty 4.2.x 超薄封装，零额外开销 |
-| 🔌 | **多协议** | TCP · 串口(Rxtx/Jsc) · 蓝牙 — 统一模板 API |
+| 🔌 | **多协议** | TCP · 串口(Rxtx/Jsc) — 统一模板 API |
 | 🧩 | **结构体序列化** | 声明式二进制协议 — 注解标注 POJO，一步到位 |
 | 🔧 | **函数式优先** | 函数式处理器、拦截器、心跳 — 告别样板代码 |
-| 📡 | **蓝牙就绪** | 基于 OIO 的蓝牙服务端/客户端，嵌入式设备友好 |
 
 ---
 
@@ -32,30 +31,37 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.34</version>
+    <version>2.6.35</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.29'
+implementation 'io.github.fbbzl:nettyx:2.6.35'
 ```
 
 ---
 
 ## 🧭 快速开始
 
-### TCP 服务端 — 3 行代码
+### TCP 服务端
+
+此示例使用当前源码中的泛型服务端模板。
 
 ```java
-ServerTemplate server = new ServerTemplate(8080) {
+ServerTemplate<NioSocketChannel> server = new ServerTemplate<>(8080) {
     @Override
     protected ChannelInitializer<NioSocketChannel> childChannelInitializer() {
-        return ch -> ch.pipeline().addLast(new ChannelInboundHandlerAdapter() {
+        return new ChannelInitializer<>() {
             @Override
-            public void channelRead(ChannelHandlerContext ctx, Object msg) {
-                ctx.writeAndFlush(Unpooled.wrappedBuffer("Hello\n".getBytes()));
+            protected void initChannel(NioSocketChannel ch) {
+                ch.pipeline().addLast(new SimpleChannelInboundHandler<ByteBuf>() {
+                    @Override
+                    protected void channelRead0(ChannelHandlerContext ctx, ByteBuf msg) {
+                        ctx.writeAndFlush(Unpooled.copiedBuffer("Hello\n", StandardCharsets.UTF_8));
+                    }
+                });
             }
-        });
+        };
     }
 };
 server.bind();
@@ -86,24 +92,8 @@ SingleRxtxChannelTemplate serial = new SingleRxtxChannelTemplate("COM1") {
         return ch -> ch.pipeline().addLast(new StringCodec());
     }
 };
-serial.connect();
+serial.connect(true);
 serial.writeAndFlush("Hello");
-```
-
-### 蓝牙服务端
-
-```java
-BtServerTemplate btServer = new BtServerTemplate("0000110100001000800000805f9b34fb", "MyBtServer") {
-    @Override
-    protected ChannelInitializer<BtAcceptedChannel> childChannelInitializer() {
-        return ch -> ch.pipeline().addLast(new ChannelInboundHandlerAdapter() {
-            @Override
-            public void channelActive(ChannelHandlerContext ctx) {
-                System.out.println("蓝牙客户端已连接: " + ctx.channel().remoteAddress());
-            }
-        });
-    }
-};
 ```
 
 ---
@@ -113,7 +103,6 @@ BtServerTemplate btServer = new BtServerTemplate("0000110100001000800000805f9b34
 ```
 action                               功能接口 & 工具类
 channel                              Channel 扩展
-  ├── bluetooth                      蓝牙 OIO（客户端/服务端）
   ├── enhanced                       优化的 OIO 字节流
   └── serial                         Rxtx / Jsc 串口通道
 codec                                编解码器
@@ -140,10 +129,8 @@ template                             应用模板
   ├── serial/rxtx                    Rxtx 多/单通道客户端
   ├── tcp/client                     TCP 多/单通道客户端 + 服务探测
   ├── tcp/server                     TCP 服务端
-  └── bluetooth/server               蓝牙服务端
 util                                 工具类
   ├── Bins                           二进制位/数组工具
-  ├── BtFinder                       蓝牙设备扫描
   ├── CommPorts                      串口工具
   ├── EndianKit                      大小端转换
   ├── HexKit                         十六进制编解码
@@ -158,7 +145,7 @@ util                                 工具类
 mvn clean install -DskipTests
 ```
 
-> ℹ️ 部分测试依赖硬件（串口、蓝牙适配器），请按需运行。
+> ℹ️ 部分测试依赖硬件（串口），请按需运行。
 
 ---
 

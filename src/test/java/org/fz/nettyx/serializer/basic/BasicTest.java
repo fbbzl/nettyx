@@ -8,11 +8,11 @@ import org.fz.nettyx.coveragebasic.TooLessConstructorBasic;
 import org.fz.nettyx.coveragebasic.UnexpectedIndexBasic;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.cshort;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuint;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CShort;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
 import org.junit.Test;
 
 import java.math.BigInteger;
@@ -31,15 +31,15 @@ public class BasicTest {
 
     @Test
     public void equalityHashCodeAndComparisonUseValueSizeAndSignedness() {
-        cint fortyTwo = new cint(42);
-        cint same = new cint(42);
+        CInt fortyTwo = new CInt(42);
+        CInt same = new CInt(42);
 
         assertEquals(fortyTwo, same);
         assertEquals(fortyTwo.hashCode(), same.hashCode());
         assertEquals(0, fortyTwo.compareTo(same));
-        assertTrue(fortyTwo.compareTo(new cint(41)) > 0);
-        assertNotEquals(fortyTwo, new cshort(42));
-        assertNotEquals(fortyTwo, new cuint(42L));
+        assertTrue(fortyTwo.compareTo(new CInt(41)) > 0);
+        assertNotEquals(fortyTwo, new CShort(42));
+        assertNotEquals(fortyTwo, new CuInt(42L));
         assertNotEquals(fortyTwo, null);
         assertNotEquals(fortyTwo, 42);
         assertEquals("42", fortyTwo.toString());
@@ -47,13 +47,13 @@ public class BasicTest {
 
     @Test
     public void nullValuesHaveStableEqualityButCannotBeCompared() {
-        cint first = new cint((Integer) null);
-        cint second = new cint((Integer) null);
+        CInt first = new CInt((Integer) null);
+        CInt second = new CInt((Integer) null);
 
         assertEquals(first, second);
         assertEquals(0, first.hashCode());
-        assertThrows(IllegalArgumentException.class, () -> first.compareTo(new cint(1)));
-        assertThrows(IllegalArgumentException.class, () -> new cint(1).compareTo(second));
+        assertThrows(IllegalArgumentException.class, () -> first.compareTo(new CInt(1)));
+        assertThrows(IllegalArgumentException.class, () -> new CInt(1).compareTo(second));
     }
 
     @Test
@@ -61,8 +61,8 @@ public class BasicTest {
         ByteBuf bigEndian = Unpooled.buffer();
         ByteBuf littleEndian = Unpooled.buffer();
         try {
-            new cint(0x01020304).write(bigEndian, ByteOrder.BIG_ENDIAN);
-            new cint(0x01020304).write(littleEndian, ByteOrder.LITTLE_ENDIAN);
+            new CInt(0x01020304).write(bigEndian, ByteOrder.BIG_ENDIAN);
+            new CInt(0x01020304).write(littleEndian, ByteOrder.LITTLE_ENDIAN);
 
             byte[] bigEndianBytes = new byte[bigEndian.readableBytes()];
             bigEndian.getBytes(bigEndian.readerIndex(), bigEndianBytes);
@@ -72,17 +72,17 @@ public class BasicTest {
             assertArrayEquals(new byte[]{4, 3, 2, 1}, littleEndianBytes);
 
             assertEquals(Integer.valueOf(0x01020304),
-                         new cint(bigEndian, ByteOrder.BIG_ENDIAN).value());
+                         new CInt(bigEndian, ByteOrder.BIG_ENDIAN).value());
             assertEquals(Integer.valueOf(0x01020304),
-                         new cint(littleEndian, ByteOrder.LITTLE_ENDIAN).value());
+                         new CInt(littleEndian, ByteOrder.LITTLE_ENDIAN).value());
 
             ByteBuf shortBuffer = Unpooled.wrappedBuffer(new byte[3]);
             try {
                 assertThrows(TooLessBytesException.class,
-                             () -> new cint(shortBuffer, ByteOrder.BIG_ENDIAN));
+                             () -> new CInt(shortBuffer, ByteOrder.BIG_ENDIAN));
                 assertEquals(0, shortBuffer.readerIndex());
                 assertThrows(TooLessBytesException.class,
-                             () -> new cchar(Unpooled.EMPTY_BUFFER, ByteOrder.BIG_ENDIAN));
+                             () -> new CChar(Unpooled.EMPTY_BUFFER, ByteOrder.BIG_ENDIAN));
             }
             finally {
                 shortBuffer.release();
@@ -110,9 +110,9 @@ public class BasicTest {
             for (BigInteger value : values) {
                 ByteBuf buffer = Unpooled.buffer(8);
                 try {
-                    new culong8(value).write(buffer, byteOrder);
+                    new CuLong8(value).write(buffer, byteOrder);
                     assertEquals(8, buffer.readableBytes());
-                    assertEquals(value, new culong8(buffer, byteOrder).value());
+                    assertEquals(value, new CuLong8(buffer, byteOrder).value());
                 }
                 finally {
                     buffer.release();
@@ -120,11 +120,11 @@ public class BasicTest {
             }
         }
 
-        assertThrows(IllegalArgumentException.class, () -> new culong8(BigInteger.valueOf(-1)));
+        assertThrows(IllegalArgumentException.class, () -> new CuLong8(BigInteger.valueOf(-1)));
         assertThrows(IllegalArgumentException.class, () -> {
             ByteBuf buffer = Unpooled.buffer(8);
             try {
-                new culong8(BigInteger.ONE.shiftLeft(64)).write(buffer, ByteOrder.BIG_ENDIAN);
+                new CuLong8(BigInteger.ONE.shiftLeft(64)).write(buffer, ByteOrder.BIG_ENDIAN);
             }
             finally {
                 buffer.release();
@@ -133,9 +133,9 @@ public class BasicTest {
     }
 
     @Test
-    public void unsigned64LazyValuePreservesRawBytesAndValueSemantics() {
+    public void unsigned64DecodedValuePreservesRawBytesAndValueSemantics() {
         BigInteger value = new BigInteger("fedcba9876543210", 16);
-        culong8 expected = new culong8(value);
+        CuLong8 expected = new CuLong8(value);
 
         for (ByteOrder byteOrder : new ByteOrder[]{ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN}) {
             ByteBuf encoded = Unpooled.buffer(8);
@@ -145,7 +145,7 @@ public class BasicTest {
                 byte[] expectedBytes = new byte[8];
                 encoded.getBytes(encoded.readerIndex(), expectedBytes);
 
-                culong8 decoded = new culong8(encoded, byteOrder);
+                CuLong8 decoded = new CuLong8(encoded, byteOrder);
                 decoded.write(copied, byteOrder);
 
                 byte[] actualBytes = new byte[8];
@@ -164,9 +164,9 @@ public class BasicTest {
 
     @Test
     public void unsigned64RejectsNullNegativeAndShortInput() {
-        assertThrows(IllegalArgumentException.class, () -> new culong8(null));
+        assertThrows(IllegalArgumentException.class, () -> new CuLong8(null));
 
-        culong8 invalid = new culong8(BigInteger.ONE);
+        CuLong8 invalid = new CuLong8(BigInteger.ONE);
         invalid.value = null;
         assertWriteRejected(invalid);
         invalid.value = BigInteger.valueOf(-1);
@@ -175,7 +175,7 @@ public class BasicTest {
         for (ByteOrder order : new ByteOrder[]{ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN}) {
             ByteBuf shortInput = Unpooled.wrappedBuffer(new byte[7]);
             try {
-                assertThrows(TooLessBytesException.class, () -> new culong8(shortInput, order));
+                assertThrows(TooLessBytesException.class, () -> new CuLong8(shortInput, order));
             }
             finally {
                 shortInput.release();
@@ -197,7 +197,7 @@ public class BasicTest {
 
     @Test
     public void reflectForSizeHandlesSuccessfulAndExceptionalConstructors() {
-        assertEquals(4, Basic.reflectForSize(cint.class));
+        assertEquals(4, Basic.reflectForSize(CInt.class));
         assertThrows(SerializeException.class,
                      () -> Basic.reflectForSize(org.fz.nettyx.coveragebasic.MissingConstructorBasic.class));
         assertThrows(TooLessBytesException.class,
@@ -221,7 +221,7 @@ public class BasicTest {
         }
     }
 
-    private static void assertWriteRejected(culong8 value) {
+    private static void assertWriteRejected(CuLong8 value) {
         ByteBuf output = Unpooled.buffer();
         try {
             assertThrows(IllegalArgumentException.class,

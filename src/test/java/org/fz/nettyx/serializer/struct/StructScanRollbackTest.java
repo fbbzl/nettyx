@@ -3,7 +3,7 @@ package org.fz.nettyx.serializer.struct;
 import org.fz.nettyx.beanmodel.rollback.AValidRollbackBean;
 import org.fz.nettyx.beanmodel.valid.AccessorBean;
 import org.fz.nettyx.exception.SerializeException;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.Test;
 
 import java.util.HashMap;
@@ -58,8 +58,8 @@ public class StructScanRollbackTest {
     @Test
     public void failedScanPreservesExistingRegistrations() {
         new StructContext("org.fz.nettyx.beanmodel.valid");
-        Integer existingSize = BASIC_SIZE_CACHE.get(cint.class);
-        var existingConstructor = BASIC_CONSTRUCTOR_CACHE.get(cint.class);
+        Integer existingSize = BASIC_SIZE_CACHE.get(CInt.class);
+        var existingConstructor = BASIC_CONSTRUCTOR_CACHE.get(CInt.class);
         StructContext.StructDefinition existingDefinition = STRUCT_DEFINITION_CACHE.get(AccessorBean.class);
         assertNotNull(existingSize);
         assertNotNull(existingConstructor);
@@ -68,8 +68,8 @@ public class StructScanRollbackTest {
         assertThrows(SerializeException.class,
                      () -> new StructContext("org.fz.nettyx.beanmodel.rollback"));
 
-        assertSame(existingSize, BASIC_SIZE_CACHE.get(cint.class));
-        assertSame(existingConstructor, BASIC_CONSTRUCTOR_CACHE.get(cint.class));
+        assertSame(existingSize, BASIC_SIZE_CACHE.get(CInt.class));
+        assertSame(existingConstructor, BASIC_CONSTRUCTOR_CACHE.get(CInt.class));
         assertSame(existingDefinition, STRUCT_DEFINITION_CACHE.get(AccessorBean.class));
         assertFalse(STRUCT_DEFINITION_CACHE.containsKey(AValidRollbackBean.class));
     }
@@ -85,8 +85,8 @@ public class StructScanRollbackTest {
         Thread reader = new Thread(() -> {
             lookupStarted.countDown();
             try {
-                result.set(getBasicSize(cint.class) == Integer.BYTES
-                           && getBasicConstructor(cint.class) != null
+                result.set(getBasicSize(CInt.class) == Integer.BYTES
+                           && getBasicConstructor(CInt.class) != null
                            && getStructDefinition(AccessorBean.class) == definition);
             }
             catch (Throwable error) {

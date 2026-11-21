@@ -14,7 +14,7 @@ import org.fz.nettyx.template.TestChannelInitializer;
  * @version 1.0
  * @since 2024/3/23 12:40
  */
-public class TestServer extends ServerTemplate {
+public class TestServer extends ServerTemplate<NioSocketChannel> {
 
     private static final InternalLogger log = InternalLoggerFactory.getInstance(TestServer.class);
 

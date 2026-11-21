@@ -10,8 +10,11 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 
 import java.net.SocketAddress;
+
+import static lombok.AccessLevel.PRIVATE;
 
 /**
  * wrap channel event to ChannelEvent, keep channel event could propagate in ApplicationContext and the others
@@ -24,11 +27,13 @@ import java.net.SocketAddress;
 @Getter
 @RequiredArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PROTECTED)
-public abstract class ChannelEvent<S> {
+@FieldDefaults(level = PRIVATE)
+public abstract class ChannelEvent<S>
+{
 
-    private final long                  happenTime = System.currentTimeMillis();
+    final long                  happenTime = System.currentTimeMillis();
     private       S                     source;
-    private final ChannelHandlerContext ctx;
+    final ChannelHandlerContext ctx;
 
     /**
      * Gets channel.
@@ -70,7 +75,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class ChannelRegister<T> extends ChannelEvent<T> {
+    public static class ChannelRegister<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Channel register.
@@ -89,7 +95,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public ChannelRegister(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -104,7 +110,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class ChannelUnRegister<T> extends ChannelEvent<T> {
+    public static class ChannelUnRegister<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Channel un register.
@@ -123,7 +130,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public ChannelUnRegister(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -138,7 +145,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class ChannelActive<T> extends ChannelEvent<T> {
+    public static class ChannelActive<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Channel active.
@@ -170,7 +178,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class ChannelInactive<T> extends ChannelEvent<T> {
+    public static class ChannelInactive<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Channel inactive.
@@ -203,7 +212,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class ChannelRead<T> extends ChannelEvent<T> {
+    public static class ChannelRead<T> extends ChannelEvent<T>
+    {
 
         private Object msg;
 
@@ -225,7 +235,7 @@ public abstract class ChannelEvent<S> {
          */
         public ChannelRead(
                 ChannelHandlerContext ctx,
-                Object                msg)
+                Object msg)
         {
             super(ctx);
             this.msg = msg;
@@ -239,9 +249,9 @@ public abstract class ChannelEvent<S> {
          * @param msg    the msg
          */
         public ChannelRead(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                Object                msg)
+                Object msg)
         {
             super(source, ctx);
             this.msg = msg;
@@ -256,7 +266,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class ChannelReadComplete<T> extends ChannelEvent<T> {
+    public static class ChannelReadComplete<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Channel read complete.
@@ -275,7 +286,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public ChannelReadComplete(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -291,7 +302,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class UserEventTriggered<T> extends ChannelEvent<T> {
+    public static class UserEventTriggered<T> extends ChannelEvent<T>
+    {
 
         private Object event;
 
@@ -312,7 +324,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public UserEventTriggered(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -326,7 +338,7 @@ public abstract class ChannelEvent<S> {
          */
         public UserEventTriggered(
                 ChannelHandlerContext ctx,
-                Object                event)
+                Object event)
         {
             super(ctx);
             this.event = event;
@@ -340,9 +352,9 @@ public abstract class ChannelEvent<S> {
          * @param event  the event
          */
         public UserEventTriggered(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                Object                event)
+                Object event)
         {
             super(source, ctx);
             this.event = event;
@@ -357,7 +369,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class WritabilityChanged<T> extends ChannelEvent<T> {
+    public static class WritabilityChanged<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Writability changed.
@@ -376,7 +389,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public WritabilityChanged(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -392,7 +405,8 @@ public abstract class ChannelEvent<S> {
      * @since 2021-12-22
      */
     @Getter
-    public static class ExceptionCaught<T> extends ChannelEvent<T> {
+    public static class ExceptionCaught<T> extends ChannelEvent<T>
+    {
 
         private Throwable throwable;
 
@@ -414,7 +428,7 @@ public abstract class ChannelEvent<S> {
          */
         public ExceptionCaught(
                 ChannelHandlerContext ctx,
-                Throwable             throwable)
+                Throwable throwable)
         {
             super(ctx);
             this.throwable = throwable;
@@ -428,9 +442,9 @@ public abstract class ChannelEvent<S> {
          * @param throwable the throwable
          */
         public ExceptionCaught(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                Throwable             throwable)
+                Throwable throwable)
         {
             super(source, ctx);
             this.throwable = throwable;
@@ -445,7 +459,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class ReadIdle<T> extends ChannelEvent<T> {
+    public static class ReadIdle<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Read idle.
@@ -464,7 +479,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public ReadIdle(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -479,7 +494,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2021-12-22
      */
-    public static class WriteIdle<T> extends ChannelEvent<T> {
+    public static class WriteIdle<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Write idle.
@@ -512,7 +528,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class Bind<T> extends ChannelEvent<T> {
+    public static class Bind<T> extends ChannelEvent<T>
+    {
 
         private SocketAddress  socketAddress;
         private ChannelPromise channelPromise;
@@ -525,7 +542,7 @@ public abstract class ChannelEvent<S> {
          */
         public Bind(
                 ChannelHandlerContext ctx,
-                SocketAddress         socketAddress)
+                SocketAddress socketAddress)
         {
             super(ctx);
             this.socketAddress = socketAddress;
@@ -540,8 +557,8 @@ public abstract class ChannelEvent<S> {
          */
         public Bind(
                 ChannelHandlerContext ctx,
-                SocketAddress         socketAddress,
-                ChannelPromise        channelPromise)
+                SocketAddress socketAddress,
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.socketAddress  = socketAddress;
@@ -557,10 +574,10 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Bind(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                SocketAddress         socketAddress,
-                ChannelPromise        channelPromise)
+                SocketAddress socketAddress,
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.socketAddress  = socketAddress;
@@ -575,7 +592,7 @@ public abstract class ChannelEvent<S> {
          */
         public Bind(
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.channelPromise = channelPromise;
@@ -589,9 +606,9 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Bind(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.channelPromise = channelPromise;
@@ -605,9 +622,9 @@ public abstract class ChannelEvent<S> {
          * @param socketAddress the socket address
          */
         public Bind(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                SocketAddress         socketAddress)
+                SocketAddress socketAddress)
         {
             super(source, ctx);
             this.socketAddress = socketAddress;
@@ -623,10 +640,12 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class Connect<T> extends ChannelEvent<T> {
-
-        private SocketAddress localAddress, remoteAddress;
-        private ChannelPromise channelPromise;
+    @FieldDefaults(level = PRIVATE)
+    public static class Connect<T> extends ChannelEvent<T>
+    {
+        SocketAddress  localAddress;
+        SocketAddress  remoteAddress;
+        ChannelPromise channelPromise;
 
         /**
          * Instantiates a new Connect.
@@ -637,8 +656,8 @@ public abstract class ChannelEvent<S> {
          */
         public Connect(
                 ChannelHandlerContext ctx,
-                SocketAddress         localAddress,
-                SocketAddress         remoteAddress)
+                SocketAddress localAddress,
+                SocketAddress remoteAddress)
         {
             super(ctx);
             this.localAddress  = localAddress;
@@ -654,10 +673,10 @@ public abstract class ChannelEvent<S> {
          * @param remoteAddress the remote address
          */
         public Connect(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                SocketAddress         localAddress,
-                SocketAddress         remoteAddress)
+                SocketAddress localAddress,
+                SocketAddress remoteAddress)
         {
             super(source, ctx);
             this.localAddress  = localAddress;
@@ -672,7 +691,7 @@ public abstract class ChannelEvent<S> {
          */
         public Connect(
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.channelPromise = channelPromise;
@@ -688,9 +707,9 @@ public abstract class ChannelEvent<S> {
          */
         public Connect(
                 ChannelHandlerContext ctx,
-                SocketAddress         localAddress,
-                SocketAddress         remoteAddress,
-                ChannelPromise        channelPromise)
+                SocketAddress localAddress,
+                SocketAddress remoteAddress,
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.localAddress   = localAddress;
@@ -708,11 +727,11 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Connect(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                SocketAddress         localAddress,
-                SocketAddress         remoteAddress,
-                ChannelPromise        channelPromise)
+                SocketAddress localAddress,
+                SocketAddress remoteAddress,
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.localAddress   = localAddress;
@@ -728,9 +747,9 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Connect(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.channelPromise = channelPromise;
@@ -746,7 +765,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class Disconnect<T> extends ChannelEvent<T> {
+    public static class Disconnect<T> extends ChannelEvent<T>
+    {
 
         private ChannelPromise channelPromise;
 
@@ -758,7 +778,7 @@ public abstract class ChannelEvent<S> {
          */
         public Disconnect(
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.channelPromise = channelPromise;
@@ -772,9 +792,9 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Disconnect(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.channelPromise = channelPromise;
@@ -797,7 +817,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public Disconnect(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -813,7 +833,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class Close<T> extends ChannelEvent<T> {
+    public static class Close<T> extends ChannelEvent<T>
+    {
 
         private ChannelPromise channelPromise;
 
@@ -825,7 +846,7 @@ public abstract class ChannelEvent<S> {
          */
         public Close(
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.channelPromise = channelPromise;
@@ -839,9 +860,9 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Close(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.channelPromise = channelPromise;
@@ -878,7 +899,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class Deregister<T> extends ChannelEvent<T> {
+    public static class Deregister<T> extends ChannelEvent<T>
+    {
 
         private ChannelPromise channelPromise;
 
@@ -890,7 +912,7 @@ public abstract class ChannelEvent<S> {
          */
         public Deregister(
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.channelPromise = channelPromise;
@@ -904,9 +926,9 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Deregister(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.channelPromise = channelPromise;
@@ -929,7 +951,7 @@ public abstract class ChannelEvent<S> {
          * @param ctx    the ctx
          */
         public Deregister(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx)
         {
             super(source, ctx);
@@ -944,7 +966,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2022-01-10
      */
-    public static class ReadInWrite<T> extends ChannelEvent<T> {
+    public static class ReadInWrite<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Read in write.
@@ -977,7 +1000,8 @@ public abstract class ChannelEvent<S> {
      * @since 2022-01-10
      */
     @Getter
-    public static class Write<T> extends ChannelEvent<T> {
+    public static class Write<T> extends ChannelEvent<T>
+    {
 
         private Object         msg;
         private ChannelPromise channelPromise;
@@ -990,7 +1014,7 @@ public abstract class ChannelEvent<S> {
          */
         public Write(
                 ChannelHandlerContext ctx,
-                Object                msg)
+                Object msg)
         {
             super(ctx);
             this.msg = msg;
@@ -1004,9 +1028,9 @@ public abstract class ChannelEvent<S> {
          * @param msg    the msg
          */
         public Write(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                Object                msg)
+                Object msg)
         {
             super(source, ctx);
             this.msg = msg;
@@ -1020,7 +1044,7 @@ public abstract class ChannelEvent<S> {
          */
         public Write(
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.channelPromise = channelPromise;
@@ -1034,9 +1058,9 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Write(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                ChannelPromise        channelPromise)
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.channelPromise = channelPromise;
@@ -1051,8 +1075,8 @@ public abstract class ChannelEvent<S> {
          */
         public Write(
                 ChannelHandlerContext ctx,
-                Object                msg,
-                ChannelPromise        channelPromise)
+                Object msg,
+                ChannelPromise channelPromise)
         {
             super(ctx);
             this.msg            = msg;
@@ -1068,10 +1092,10 @@ public abstract class ChannelEvent<S> {
          * @param channelPromise the channel promise
          */
         public Write(
-                T                     source,
+                T source,
                 ChannelHandlerContext ctx,
-                Object                msg,
-                ChannelPromise        channelPromise)
+                Object msg,
+                ChannelPromise channelPromise)
         {
             super(source, ctx);
             this.msg            = msg;
@@ -1087,7 +1111,8 @@ public abstract class ChannelEvent<S> {
      * @version 1.0
      * @since 2022-01-10
      */
-    public static class Flush<T> extends ChannelEvent<T> {
+    public static class Flush<T> extends ChannelEvent<T>
+    {
 
         /**
          * Instantiates a new Flush.

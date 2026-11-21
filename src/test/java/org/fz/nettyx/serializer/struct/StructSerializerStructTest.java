@@ -8,13 +8,13 @@ import org.fz.nettyx.codec.model.Lover;
 import org.fz.nettyx.codec.model.You;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cdouble;
-import org.fz.nettyx.serializer.basic.c.signed.cfloat;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.cshort;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CDouble;
+import org.fz.nettyx.serializer.basic.c.signed.CFloat;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CShort;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -46,12 +46,12 @@ public class StructSerializerStructTest {
         You you = new You();
 
         you.setChunk(new byte[]{1, 2, 3, 4, 5});
-        you.setUname(new cchar(65));
-        you.setIsMarried(new cint(1));
-        you.setSex(new cuchar(1));
-        you.setAddress(new cfloat(1.5f));
-        you.setPlatformId(new cdouble(123.456));
-        you.setInterest(new culong8(BigInteger.valueOf(789)));
+        you.setUname(new CChar(65));
+        you.setIsMarried(new CInt(1));
+        you.setSex(new CuChar(1));
+        you.setAddress(new CFloat(1.5f));
+        you.setPlatformId(new CDouble(123.456));
+        you.setInterest(new CuLong8(BigInteger.valueOf(789)));
 
         ByteBuf youBuf = Unpooled.buffer();
         toByteBuf(you, youBuf);
@@ -68,7 +68,7 @@ public class StructSerializerStructTest {
     @Test
     public void nativeEndianShortStructMatchesKnownBytesAndRoundTrips() {
         Lover lover = new Lover();
-        lover.setUname(new cshort(0x1234));
+        lover.setUname(new CShort(0x1234));
         ByteBuf loverBuf = Unpooled.buffer();
         try {
             toByteBuf(lover, loverBuf);

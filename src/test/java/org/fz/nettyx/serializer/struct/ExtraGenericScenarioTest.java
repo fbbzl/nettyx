@@ -9,8 +9,8 @@ import org.fz.nettyx.codec.model.RecursiveGeneric;
 import org.fz.nettyx.codec.model.WildcardGeneric;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -34,7 +34,7 @@ public class ExtraGenericScenarioTest extends AbstractStructSerializerTest {
         ByteBuf input = Unpooled.buffer(Integer.BYTES);
         if (ByteOrder.nativeOrder() == ByteOrder.BIG_ENDIAN) input.writeInt(67);
         else                                                  input.writeIntLE(67);
-        RecursiveGeneric<cint> value = toStruct(new TypeReference<RecursiveGeneric<cint>>() {}, input);
+        RecursiveGeneric<CInt> value = toStruct(new TypeReference<RecursiveGeneric<CInt>>() {}, input);
 
         assertEquals(Integer.valueOf(67), value.getValue().value());
         assertNull(value.getNext());
@@ -45,14 +45,14 @@ public class ExtraGenericScenarioTest extends AbstractStructSerializerTest {
     public void testMultiDimArrayGenericUnsupported() {
         byte[] bytes = new byte[256];
         Arrays.fill(bytes, (byte) 67);
-        toStruct(new TypeReference<MultiDimArrayGeneric<cint>>() {}, Unpooled.wrappedBuffer(bytes));
+        toStruct(new TypeReference<MultiDimArrayGeneric<CInt>>() {}, Unpooled.wrappedBuffer(bytes));
     }
 
     @Test(expected = TypeJudgmentException.class)
     public void testArrayAsTypeArgGenericUnsupported() {
         byte[] bytes = new byte[256];
         Arrays.fill(bytes, (byte) 67);
-        toStruct(new TypeReference<ArrayAsTypeArgGeneric<cint, cchar>>() {}, Unpooled.wrappedBuffer(bytes));
+        toStruct(new TypeReference<ArrayAsTypeArgGeneric<CInt, CChar>>() {}, Unpooled.wrappedBuffer(bytes));
     }
 
     @Test(expected = TypeJudgmentException.class)

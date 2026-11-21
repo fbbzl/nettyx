@@ -1,7 +1,7 @@
 package org.fz.nettyx.serializer.struct.accessor;
 
 import org.fz.nettyx.beanmodel.support.BigEndianLeaf;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.fz.nettyx.serializer.struct.StructContext;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.junit.Test;
@@ -57,12 +57,12 @@ public class StructContextScannerTest {
 
         assertTrue(classes.contains(BigEndianLeaf.class));
         assertTrue(classes.contains(ScannedContextPackageStruct.class));
-        assertTrue(classes.contains(cint.class));
+        assertTrue(classes.contains(CInt.class));
 
         new StructContext("org.fz.nettyx.beanmodel.support");
         assertNotNull(StructContext.getStructDefinition(BigEndianLeaf.class));
         assertNotNull(StructContext.getStructDefinition(ScannedContextPackageStruct.class));
-        assertEquals(Integer.BYTES, StructContext.getBasicSize(cint.class));
+        assertEquals(Integer.BYTES, StructContext.getBasicSize(CInt.class));
     }
 
     @Test
@@ -71,7 +71,7 @@ public class StructContextScannerTest {
     }
 
     private static Class<?> scannerClass() throws ClassNotFoundException {
-        return Class.forName(StructContext.class.getName() + "$StructScanner");
+        return Class.forName(StructContext.class.getPackageName() + ".StructScanner");
     }
 
     private static Object newScanner(String... packages) throws Exception {

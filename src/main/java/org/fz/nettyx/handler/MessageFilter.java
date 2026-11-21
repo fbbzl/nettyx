@@ -4,7 +4,9 @@ import io.netty.channel.*;
 import io.netty.util.ReferenceCountUtil;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 
 import java.util.function.Predicate;
 
@@ -16,7 +18,8 @@ import java.util.function.Predicate;
  * @since 4 /14/2022 7:30 PM
  */
 @SuppressWarnings("unchecked")
-public class MessageFilter extends ChannelHandlerAdapter {
+public class MessageFilter extends ChannelHandlerAdapter
+{
 
     private static final InternalLogger log = InternalLoggerFactory.getInstance(MessageFilter.class);
 
@@ -27,10 +30,11 @@ public class MessageFilter extends ChannelHandlerAdapter {
      * @version 1.0
      * @since 2024-04-17
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     @RequiredArgsConstructor
-    public static class InboundFilter<M> extends ChannelInboundHandlerAdapter {
-
-        private final Predicate<M> fireCondition;
+    public static class InboundFilter<M> extends ChannelInboundHandlerAdapter
+    {
+        final Predicate<M> fireCondition;
 
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception
@@ -38,14 +42,19 @@ public class MessageFilter extends ChannelHandlerAdapter {
             boolean shouldFire;
             try {
                 shouldFire = fireCondition.test((M) msg);
-            } catch (Exception e) {
+            }
+            catch (Exception e) {
                 ReferenceCountUtil.release(msg);
                 ctx.fireExceptionCaught(e);
                 return;
             }
 
-            if (shouldFire) super.channelRead(ctx, msg);
-            else            ReferenceCountUtil.release(msg);
+            if (shouldFire)
+                super.channelRead(ctx, msg);
+            else {
+                log.debug("inbound message [{}] has been filtered", msg);
+                ReferenceCountUtil.release(msg);
+            }
         }
     }
 
@@ -56,28 +65,33 @@ public class MessageFilter extends ChannelHandlerAdapter {
      * @version 1.0
      * @since 2024-04-17
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     @RequiredArgsConstructor
-    public static class OutboundFilter<M> extends ChannelOutboundHandlerAdapter {
+    public static class OutboundFilter<M> extends ChannelOutboundHandlerAdapter
+    {
 
-        private final Predicate<M> fireCondition;
+        Predicate<M> fireCondition;
 
         @Override
         public void write(
                 ChannelHandlerContext ctx,
-                Object                msg,
-                ChannelPromise        promise) throws Exception
+                Object msg,
+                ChannelPromise promise) throws Exception
         {
             boolean shouldFire;
             try {
                 shouldFire = fireCondition.test((M) msg);
-            } catch (Exception e) {
+            }
+            catch (Exception e) {
                 ReferenceCountUtil.release(msg);
                 promise.setFailure(e);
                 return;
             }
 
-            if (shouldFire) super.write(ctx, msg, promise);
+            if (shouldFire)
+                super.write(ctx, msg, promise);
             else {
+                log.debug("outbound message [{}] has been filtered", msg);
                 ReferenceCountUtil.release(msg);
                 promise.setSuccess();
             }

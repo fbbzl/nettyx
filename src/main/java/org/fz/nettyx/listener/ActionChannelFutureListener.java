@@ -2,8 +2,10 @@ package org.fz.nettyx.listener;
 
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
+import lombok.AccessLevel;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.action.ListenerAction;
 
 /**
@@ -15,15 +17,15 @@ import org.fz.nettyx.action.ListenerAction;
  */
 @Setter
 @Accessors(chain = true, fluent = true)
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class ActionChannelFutureListener implements ChannelFutureListener {
     /**
      * When the different state of the channel is monitored, the corresponding method will be called
      */
-    private ListenerAction
-            whenSuccess,
-            whenFailure,
-            whenCancelled,
-            whenDone;
+    ListenerAction whenSuccess;
+    ListenerAction whenFailure;
+    ListenerAction whenCancelled;
+    ListenerAction whenDone;
 
     @Override
     public final void operationComplete(ChannelFuture cf)

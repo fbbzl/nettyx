@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.rollback;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Triggers scan rollback by omitting the accessors for its struct field.
@@ -12,5 +12,5 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
  */
 @Struct(endian = Struct.Endian.BE)
 public class ZInvalidRollbackBean {
-    private cint value;
+    private CInt value;
 }

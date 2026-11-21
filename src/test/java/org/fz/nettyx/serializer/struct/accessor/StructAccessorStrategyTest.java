@@ -11,14 +11,12 @@ import org.fz.nettyx.codec.model.NestedGeneric;
 import org.fz.nettyx.codec.model.You;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.*;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.struct.StructSerializer;
-import org.fz.nettyx.serializer.struct.StructContext;
-import org.fz.nettyx.serializer.struct.StructScannerTestSupport;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -53,7 +51,7 @@ public class StructAccessorStrategyTest {
     }
 
     @Test
-    public void asmAccessorSupportsConstructionReadAndWrite() throws Exception {
+    public void asmAccessorSupportsConstructionReadAndWrite() {
         StructAccessor asm = accessor();
 
         assertAccessor(asm);
@@ -92,20 +90,20 @@ public class StructAccessorStrategyTest {
     }
 
     @Test
-    public void concreteBasicAsmAccessorDoesNotKeepGenericFieldDispatchState() throws Exception {
+    public void concreteBasicAsmAccessorDoesNotKeepGenericFieldDispatchState() {
         StructAccessor asm = accessor();
         assertEquals(0, asm.getClass().getDeclaredFields().length);
     }
 
     @Test
-    public void asmAccessorHandlesByteOrdersAndBasicArrays() throws Exception {
+    public void asmAccessorHandlesByteOrdersAndBasicArrays() {
         assertAsmRoundTrip(InheritedAccessorBean.class, new byte[]{4, 3, 2, 1});
         assertAsmRoundTrip(BasicArrayBean.class, new byte[]{0, 0, 0, 1, 0, 0, 0, 2});
         assertAsmRoundTrip(FlexibleBasicArrayBean.class, new byte[]{1, 0, 0, 0, 2, 0, 0, 0});
     }
 
     @Test
-    public void asmAccessorHandlesHandlersAndNestedStructs() throws Exception {
+    public void asmAccessorHandlesHandlersAndNestedStructs() {
         assertAsmRoundTrip(GirlFriend.class, new byte[]{'A', 0});
 
         byte[] bytes = new byte[122];
@@ -114,11 +112,11 @@ public class StructAccessorStrategyTest {
     }
 
     @Test
-    public void asmAccessorHandlesRuntimeGenericResolution() throws Exception {
-        Type type = new TypeReference<NestedGeneric<cint, cchar>>() {}.getType();
+    public void asmAccessorHandlesRuntimeGenericResolution() {
+        Type type = new TypeReference<NestedGeneric<CInt, CChar>>() {}.getType();
         assertAsmRoundTrip(type, new byte[]{0, 0, 0, 1, 0, 0, 0, 2, 3});
 
-        Type flexibleArrayType = new TypeReference<FlexibleGenericBasicArrayBean<cint>>() {}.getType();
+        Type flexibleArrayType = new TypeReference<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
         assertAsmRoundTrip(flexibleArrayType, new byte[]{1, 0, 0, 0, 2, 0, 0, 0});
     }
 
@@ -138,7 +136,7 @@ public class StructAccessorStrategyTest {
         return StructAccessorFactory.get(definition);
     }
 
-    private static void assertAsmRoundTrip(Type type, byte[] bytes) throws Exception {
+    private static void assertAsmRoundTrip(Type type, byte[] bytes) {
         StructDefinition targetDefinition = getStructDefinition(type);
         assertNotNull(targetDefinition);
 

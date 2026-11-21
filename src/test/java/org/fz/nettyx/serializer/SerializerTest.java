@@ -7,7 +7,7 @@ import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
 import org.fz.nettyx.codec.model.*;
 import org.fz.nettyx.serializer.struct.StructContext;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
 import org.junit.Before;
 
 import java.util.Arrays;
@@ -34,7 +34,7 @@ public class SerializerTest {
 
     @Before
     public void correctnessTest() {
-        TypeReference<User<Bill, Wife<Son<clong4, Bill>, Son<clong4, Bill>>, GirlFriend>> userTypeRefer =
+        TypeReference<User<Bill, Wife<Son<CLong4, Bill>, Son<CLong4, Bill>>, GirlFriend>> userTypeRefer =
                 new TypeReference<>() {};
 
         byte[] bytes = new byte[1200];

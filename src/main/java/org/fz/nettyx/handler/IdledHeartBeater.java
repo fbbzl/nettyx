@@ -4,7 +4,9 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.action.ChannelHandlerContextAction;
 import org.fz.nettyx.event.ChannelEvents;
 
@@ -19,10 +21,12 @@ import static org.fz.nettyx.action.Actions.invokeAction;
  * @since 2022 /11/27 22:36
  */
 @Getter
+@SuppressWarnings("java:S110")
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public abstract class IdledHeartBeater extends ActionIdleStateHandler {
 
     private static final InternalLogger              log = InternalLoggerFactory.getInstance(IdledHeartBeater.class);
-    private final        ChannelHandlerContextAction idledHeartBeatAction;
+    ChannelHandlerContextAction idledHeartBeatAction;
 
     protected IdledHeartBeater(
             int readerIdleSeconds,
@@ -59,6 +63,7 @@ public abstract class IdledHeartBeater extends ActionIdleStateHandler {
      * @version 1.0
      * @since 2024-02-27
      */
+    @SuppressWarnings("java:S110")
     public static class ReadIdleHeartBeater extends IdledHeartBeater {
         @Override
         String stateName() {
@@ -84,6 +89,7 @@ public abstract class IdledHeartBeater extends ActionIdleStateHandler {
      * @version 1.0
      * @since 2024-02-27
      */
+    @SuppressWarnings("java:S110")
     public static class WriteIdleHeartBeater extends IdledHeartBeater {
         @Override
         boolean condition(IdleStateEvent evt)
@@ -110,6 +116,7 @@ public abstract class IdledHeartBeater extends ActionIdleStateHandler {
      * @version 1.0
      * @since 2024-02-27
      */
+    @SuppressWarnings("java:S110")
     public static class AllIdleHeartBeater extends IdledHeartBeater {
         @Override
         boolean condition(IdleStateEvent evt)

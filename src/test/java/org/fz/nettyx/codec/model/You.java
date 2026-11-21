@@ -4,12 +4,12 @@ import lombok.Data;
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cdouble;
-import org.fz.nettyx.serializer.basic.c.signed.cfloat;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CDouble;
+import org.fz.nettyx.serializer.basic.c.signed.CFloat;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
 
 import static org.fz.nettyx.serializer.struct.annotation.Struct.Endian.BE;
 import static org.fz.nettyx.serializer.struct.annotation.Struct.Endian.LE;
@@ -27,24 +27,24 @@ import static org.fz.nettyx.serializer.struct.annotation.Struct.Endian.LE;
 public class You {
     @Chunk(length = 20)
     byte[]  chunk;
-    cchar   uname;
-    cint   isMarried;
-    cuchar sex;
-    cfloat address;
-    cdouble platformId;
+    CChar   uname;
+    CInt   isMarried;
+    CuChar sex;
+    CFloat address;
+    CDouble platformId;
     @ToArray(length = 5)
     Hit[] description;
-    culong8 interest;
+    CuLong8 interest;
     Hit     c;
-    cchar   uname1;
-    cint    isMarried1;
-    cchar   sex1;
-    cfloat  address1;
-    cdouble platformId1;
-    cchar   uname2;
-    cint    isMarried2;
-    cchar   sex2;
-    cfloat  address2;
+    CChar   uname1;
+    CInt    isMarried1;
+    CChar   sex1;
+    CFloat  address1;
+    CDouble platformId1;
+    CChar   uname2;
+    CInt    isMarried2;
+    CChar   sex2;
+    CFloat  address2;
 
 
     /**
@@ -57,6 +57,6 @@ public class You {
     @Data
     @Struct(endian = LE)
     public static class Hit {
-        culong8 interest;
+        CuLong8 interest;
     }
 }

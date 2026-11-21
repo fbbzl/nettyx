@@ -19,7 +19,7 @@ import static org.junit.Assert.assertSame;
 public class ActionChannelFutureListenerTest {
 
     @Test
-    public void dispatchesDoneAndSuccessActions() throws Exception {
+    public void dispatchesDoneAndSuccessActions() {
         EmbeddedChannel channel = new EmbeddedChannel();
         ChannelPromise promise = channel.newPromise();
         AtomicInteger done = new AtomicInteger();
@@ -40,7 +40,7 @@ public class ActionChannelFutureListenerTest {
     }
 
     @Test
-    public void dispatchesFailureAndCancellationActions() throws Exception {
+    public void dispatchesFailureAndCancellationActions() {
         EmbeddedChannel channel = new EmbeddedChannel();
         AtomicInteger failures = new AtomicInteger();
         AtomicInteger cancellations = new AtomicInteger();

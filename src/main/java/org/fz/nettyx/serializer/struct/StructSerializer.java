@@ -1,8 +1,11 @@
 package org.fz.nettyx.serializer.struct;
 
 import cn.hutool.core.lang.TypeReference;
+import cn.hutool.core.util.ObjectUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TooLessBytesException;
@@ -11,8 +14,6 @@ import org.fz.nettyx.serializer.Serializer;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.struct.accessor.StructAccessor;
-import org.fz.nettyx.serializer.struct.accessor.StructAccessorFactory;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -21,7 +22,6 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
-import static cn.hutool.core.util.ObjectUtil.defaultIfNull;
 import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
 
 /**
@@ -32,9 +32,13 @@ import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
  * @since 2021 /10/22 13:18
  */
 @SuppressWarnings("unchecked")
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public final class StructSerializer implements Serializer {
 
-    private final Type root;
+    private static final String READ_OPERATION = "read";
+    private static final String WRITE_OPERATION = "write";
+
+    Type root;
 
     public Type getType()
     {
@@ -157,16 +161,23 @@ public final class StructSerializer implements Serializer {
             Type      structType,
             ByteBuf   byteBuf)
     {
-        return (S) requireAccessor(structType, "read").read(this, root, structType, byteBuf);
+        return (S) requireAccessor(structType, READ_OPERATION).read(this, root, structType, byteBuf);
     }
 
-    private static StructAccessor requireAccessor(Type structType, String operation)
+    private StructAccessor requireAccessor(Type structType, String operation)
     {
         StructDefinition structDef = getStructDefinition(structType);
         if (structDef == null)
             throw new StructDefinitionException("struct definition can not be null when " + operation
                                                 + ", root type: [" + structType + "]");
+        validateRootLayout(structType);
         return StructAccessorFactory.get(structDef);
+    }
+
+    private void validateRootLayout(Type structType)
+    {
+        // Registration validates class declarations; the caller supplies the concrete root arguments here.
+        if (structType instanceof ParameterizedType type && type.equals(root)) StructTypeResolver.validateRoot(type);
     }
 
     public  <T> T[] readArray(
@@ -214,7 +225,7 @@ public final class StructSerializer implements Serializer {
             S[] structs = ToArray.ToArrayHandler.newArray(elementType, length);
             if (length == 0) return structs;
 
-            StructAccessor accessor = requireAccessor(elementType, "read");
+            StructAccessor accessor = requireAccessor(elementType, READ_OPERATION);
             for (int i = 0; i < length; i++)
                 structs[i] = (S) accessor.read(this, root, elementType, byteBuf);
             return structs;
@@ -222,7 +233,7 @@ public final class StructSerializer implements Serializer {
         else {
             if (!byteBuf.isReadable()) return ToArray.ToArrayHandler.newArray(elementType, 0);
 
-            StructAccessor accessor = requireAccessor(elementType, "read");
+            StructAccessor accessor = requireAccessor(elementType, READ_OPERATION);
             List<S> flexibleStructs = new ArrayList<>();
             do {
                 int readerIndex = byteBuf.readerIndex();
@@ -246,7 +257,7 @@ public final class StructSerializer implements Serializer {
             S       struct,
             ByteBuf writing)
     {
-        requireAccessor(structType, "write").write(this, root, structType, struct, writing);
+        requireAccessor(structType, WRITE_OPERATION).write(this, root, structType, struct, writing);
     }
 
     public void writeArray(
@@ -296,15 +307,19 @@ public final class StructSerializer implements Serializer {
             ByteBuf writing,
             boolean flexible)
     {
-        T[] structArray = (T[]) defaultIfNull(structArrayValue, () -> ToArray.ToArrayHandler.newArray(elementType, (flexible ? 0 : length)));
+        T[] structArray = (T[]) ObjectUtil.defaultIfNull(structArrayValue, () -> ToArray.ToArrayHandler.newArray(elementType, (flexible ? 0 : length)));
 
         int writeCount = flexible ? structArray.length : length;
         if (writeCount <= 0) return;
 
-        // Preserve construction errors when the first element is supplied by default.
-        StructAccessor accessor = structArray.length == 0 || structArray[0] == null
-                                  ? structConstructor(elementType)
-                                  : requireAccessor(elementType, "write");
+        StructAccessor accessor;
+        if (structArray.length == 0 || structArray[0] == null) {
+            // Preserve construction errors when the first element is supplied by default.
+            accessor = structConstructor(elementType);
+            validateRootLayout(elementType);
+        } else {
+            accessor = requireAccessor(elementType, WRITE_OPERATION);
+        }
         for (int i = 0; i < writeCount; i++) {
             Object element = i < structArray.length ? structArray[i] : null;
             if (element == null) element = newStruct(elementType, accessor);

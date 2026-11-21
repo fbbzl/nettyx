@@ -1,20 +1,20 @@
 package org.fz.nettyx.template.tcp.client;
 
 
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufHolder;
 import io.netty.channel.*;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import io.netty.util.ReferenceCountUtil;
-import io.netty.util.ReferenceCounted;
+import io.netty.util.AttributeKey;
+import io.netty.util.concurrent.BlockingOperationException;
+import io.netty.util.concurrent.EventExecutor;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.FieldDefaults;
 
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
@@ -28,19 +28,18 @@ import java.util.function.Supplier;
 @Getter
 @Setter
 @SuppressWarnings("all")
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public abstract class RemoteDetector<M> extends SingleChannelClientTemplate {
 
     private static final int            DEFAULT_DETECT_RETRY_TIMES   = 3;
     private static final int            DEFAULT_WAIT_RESPONSE_MILLIS = 1000;
     private static final InternalLogger log                          = InternalLoggerFactory.getInstance(RemoteDetector.class);
 
-    private int detectRetryTimes   = DEFAULT_DETECT_RETRY_TIMES;
-    private int waitResponseMillis = DEFAULT_WAIT_RESPONSE_MILLIS;
+    private static final AttributeKey<Boolean> detectState =
+            AttributeKey.valueOf(RemoteDetector.class, "detectState");
 
-    /**
-     * this is the state that if we got the response from server
-     */
-    private final AtomicBoolean responseState = new AtomicBoolean(false);
+    int detectRetryTimes   = DEFAULT_DETECT_RETRY_TIMES;
+    int waitResponseMillis = DEFAULT_WAIT_RESPONSE_MILLIS;
 
     protected RemoteDetector(InetSocketAddress address)
     {
@@ -59,7 +58,9 @@ public abstract class RemoteDetector<M> extends SingleChannelClientTemplate {
                        .addLast(new SimpleChannelInboundHandler<M>() {
                            @Override
                            protected void channelRead0(ChannelHandlerContext ctx, M msg) {
-                               responseState.set(checkResponse(msg));
+                               if (!hasResponse(ctx.channel()) && checkResponse(msg)) {
+                                   ctx.channel().attr(detectState).set(true);
+                               }
                            }
                        });
             }
@@ -67,22 +68,26 @@ public abstract class RemoteDetector<M> extends SingleChannelClientTemplate {
     }
 
     /**
-     * the core mothod to detect server
+     * Detects the remote service on a new channel and waits for that channel to close.
+     * Call this method outside the detector's event loops.
      *
      * @return if is the correct server
      * @throws InterruptedException
      */
     public boolean doDetect() throws InterruptedException, ConnectException
     {
+        ChannelFuture future = null;
         try {
-            this.responseState.set(false);
-            // 1. do connect sync
-            this.connect().sync();
+            for (EventExecutor executor : getEventLoopGroup()) {
+                if (executor.inEventLoop()) throw new BlockingOperationException("doDetect on the detector event loop");
+            }
+            future = this.connect(false);
 
-            // 2. try-send detect req-message
+            this.storeChannel(future.sync());
+
             this.trySend(this::getDetectMessage, this.detectRetryTimes, this.waitResponseMillis);
 
-            return this.responseState.get();
+            return hasResponse(future.channel());
         }
         catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -95,53 +100,44 @@ public abstract class RemoteDetector<M> extends SingleChannelClientTemplate {
             throw error;
         }
         finally {
-            this.closeChannelGracefully();
+            if (future != null) closeDetectChannel(future.channel());
         }
     }
 
-    /**
-     * send detect message in re-try mode
-     *
-     * @param detectMsg          detect message
-     * @param retryTimes         re-try times
-     * @param waitResponseMillis wait the server response
-     */
-    public void trySend(
-            M   detectMsg,
-            int retryTimes,
-            int waitResponseMillis) throws InterruptedException
+    private static void closeDetectChannel(Channel channel)
     {
-        if (retryTimes <= 1 || !(detectMsg instanceof ReferenceCounted)) {
-            trySend(() -> detectMsg, retryTimes, waitResponseMillis);
-            return;
-        }
-
-        Supplier<? extends M> supplier = switch (detectMsg) {
-            case ByteBuf byteBuf       -> () -> (M) byteBuf.retainedDuplicate();
-            case ByteBufHolder holder  -> () -> (M) holder.retainedDuplicate();
-            default                    -> throw new IllegalArgumentException(
-                    "reference-counted detect messages must be supplied separately for every retry: [" + detectMsg.getClass() + "]");
-        };
-        try {
-            trySend(supplier, retryTimes, waitResponseMillis);
-        }
-        finally {
-            ReferenceCountUtil.safeRelease(detectMsg);
+        if (channel.isOpen()) {
+            ChannelFuture close = channel.close().awaitUninterruptibly();
+            if (!channel.closeFuture().isDone()) {
+                // The pipeline can finish the close request without closing the transport.
+                channel.eventLoop().execute(() -> channel.unsafe().close(channel.voidPromise()));
+                channel.closeFuture().awaitUninterruptibly();
+            }
+            if (!close.isSuccess()) log.warn("probe channel close handler failed", close.cause());
+        } else if (channel.isRegistered()) {
+            channel.closeFuture().awaitUninterruptibly();
         }
     }
 
     /**
-     * Send a newly supplied detect message for every retry.
+     * Sends a newly supplied detect message for each attempt.
+     * The supplier must return a message whose ownership can be transferred to the channel on
+     * every call. In particular, it must return a new reference-counted message for each attempt.
      */
-    public void trySend(
+    protected void trySend(
             Supplier<? extends M> detectMsgSupplier,
             int                   retryTimes,
             int                   waitResponseMillis) throws InterruptedException
     {
+        if (waitResponseMillis < 0) throw new IllegalArgumentException("waitResponseMillis must not be negative");
+
+        Channel channel;
         do {
             M detectMsg = detectMsgSupplier.get();
+            if (detectMsg == null) throw new IllegalArgumentException("detectMsgSupplier returned null");
             try {
-                ChannelPromise promise = super.writeAndFlush(detectMsg).await();
+                ChannelPromise promise = this.writeAndFlush(detectMsg).await();
+                channel = promise.channel();
 
                 if (promise.isSuccess()) log.info("success send detect message [{}]", detectMsg);
                 else                     log.info("something wrong when sending detect message [{}]", detectMsg);
@@ -149,8 +145,13 @@ public abstract class RemoteDetector<M> extends SingleChannelClientTemplate {
                 retryTimes--;
                 log.info("re-send-times left: [{}]", retryTimes);
             }
-            Thread.sleep(waitResponseMillis);
-        } while (retryTimes > 0 && !responseState.get());
+            if (!hasResponse(channel)) Thread.sleep(waitResponseMillis);
+        } while (retryTimes > 0 && !hasResponse(channel));
+    }
+
+    private static boolean hasResponse(Channel channel)
+    {
+        return Boolean.TRUE.equals(channel.attr(detectState).get());
     }
 
     /**

@@ -1,0 +1,24 @@
+package org.fz.nettyx.serializer.basic.c.stdint.unsigned;
+
+import io.netty.buffer.ByteBuf;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+
+import java.nio.ByteOrder;
+
+/**
+ * this type in C language is unit16_t
+ *
+ * @author fengbinbin
+ * @version 1.0
+ * @since 2023/12/15 14:38
+ */
+public class CuInt16T extends CuShort {
+
+    public CuInt16T(Integer value) {
+        super(value);
+    }
+
+    public CuInt16T(ByteBuf buf, ByteOrder byteOrder) {
+        super(buf, byteOrder);
+    }
+}

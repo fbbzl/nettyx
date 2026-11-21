@@ -5,15 +5,15 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cdouble;
-import org.fz.nettyx.serializer.basic.c.signed.cfloat;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
-import org.fz.nettyx.serializer.basic.c.signed.clong8;
-import org.fz.nettyx.serializer.basic.c.signed.cshort;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cushort;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CDouble;
+import org.fz.nettyx.serializer.basic.c.signed.CFloat;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.basic.c.signed.CLong8;
+import org.fz.nettyx.serializer.basic.c.signed.CShort;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -61,7 +61,7 @@ public class SchemaSerializerTest
         assertEquals(122, bytes.length);
         Map<String, Object> message = SchemaSerializer.toMap(CONTEXT, "device.BenchmarkDevice", reading);
         assertEquals(0x11223344, message.get("id"));
-        assertEquals("netty", message.get("name"));
+        assertEquals("netty\u0000\u0000\u0000", message.get("name"));
         SchemaSerializer.toByteBuf(CONTEXT, "device.BenchmarkDevice", message, writing);
         assertEquals(bytes.length, writing.readableBytes());
 
@@ -85,7 +85,7 @@ public class SchemaSerializerTest
         SchemaView       view       = serializer.view(reading);
 
         assertEquals(0x11223344, view.getInt("id"));
-        assertEquals("netty", view.getString("name"));
+        assertEquals("netty\u0000\u0000\u0000", view.getString("name"));
         assertEquals(0, reading.readableBytes());
     }
 
@@ -143,15 +143,15 @@ public class SchemaSerializerTest
     {
         ByteBuf writing = Unpooled.buffer();
 
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cchar.class), -1, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cuchar.class), 0xFF, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cshort.class), 0x1234, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cushort.class), 0xABCD, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cint.class), 0x10203040, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", clong4.class), 0x50607080, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", clong8.class), 0x0102030405060708L, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cfloat.class), 1.0F, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", cdouble.class), 1.0D, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CChar.class), -1, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuChar.class), 0xFF, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CShort.class), 0x1234, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuShort.class), 0xABCD, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CInt.class), 0x10203040, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CLong4.class), 0x50607080, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CLong8.class), 0x0102030405060708L, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CFloat.class), 1.0F, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CDouble.class), 1.0D, ByteOrder.LITTLE_ENDIAN, writing);
 
         byte[] actual = new byte[writing.readableBytes()];
         writing.readBytes(actual);
@@ -167,9 +167,9 @@ public class SchemaSerializerTest
         }, actual);
 
         assertThrows(IllegalArgumentException.class,
-                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", cuchar.class), 0x100, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
+                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuChar.class), 0x100, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
         assertThrows(IllegalArgumentException.class,
-                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", cushort.class), 0x1_0000, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
+                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuShort.class), 0x1_0000, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
     }
 
     @Test
@@ -192,7 +192,7 @@ public class SchemaSerializerTest
         assertEquals(0x11223344, device.get("id"));
         assertEquals(0xAABB, device.get("speed"));
         assertEquals(36.6D, (Double) device.get("temperature"), 0.0D);
-        assertEquals("netty", device.get("name"));
+        assertEquals("netty\u0000\u0000\u0000", device.get("name"));
         assertArrayEquals(new byte[]{0x11, 0x22}, (byte[]) device.get("raw"));
         assertEquals(List.of((short) 1, (short) 2, (short) 3), device.get("values"));
 
@@ -230,7 +230,7 @@ public class SchemaSerializerTest
         assertEquals(device.get("id"), deserialized.get("id"));
         assertEquals(device.get("speed"), deserialized.get("speed"));
         assertEquals(device.get("temperature"), deserialized.get("temperature"));
-        assertEquals(device.get("name"), deserialized.get("name"));
+        assertEquals("netty\u0000\u0000\u0000", deserialized.get("name"));
         assertArrayEquals((byte[]) device.get("raw"), (byte[]) deserialized.get("raw"));
         assertEquals(device.get("values"), deserialized.get("values"));
         assertEquals(gps, deserialized.get("gps"));
@@ -246,7 +246,7 @@ public class SchemaSerializerTest
 
         Map<String, Object> device = SchemaSerializer.toMap(CONTEXT, "device.Device", buf);
         assertEquals(0, device.get("id"));
-        assertEquals("", device.get("name"));
+        assertEquals("\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000", device.get("name"));
         assertEquals(List.of((short) 0, (short) 0, (short) 0), device.get("values"));
     }
 
@@ -326,8 +326,8 @@ public class SchemaSerializerTest
         buf.writeZero(5);
 
         Map<String, Object> msg = SchemaSerializer.toMap(CONTEXT, "device.TextMsg", buf);
-        assertEquals("\u4e32\u53e3", msg.get("title"));
-        assertEquals("abc", msg.get("note"));
+        assertEquals("\u4e32\u53e3\u0000\u0000\u0000\u0000", msg.get("title"));
+        assertEquals("abc\u0000\u0000\u0000\u0000\u0000", msg.get("note"));
 
         ByteBuf writing = Unpooled.buffer();
         SchemaSerializer.toByteBuf(CONTEXT, "device.TextMsg", msg, writing);
@@ -335,6 +335,26 @@ public class SchemaSerializerTest
 
         Map<String, Object> roundTrip = SchemaSerializer.toMap(CONTEXT, "device.TextMsg", writing);
         assertEquals(msg, roundTrip);
+    }
+
+    @Test
+    public void testUtf16LeCharFieldPreservesTrailingNullPadding()
+    {
+        Schema.SchemaField field = Schema.SchemaField.charField("text", 4, StandardCharsets.UTF_16LE);
+        ByteBuf writing = Unpooled.buffer(4);
+        try {
+            SERIALIZER.writeField(field, "A", ByteOrder.BIG_ENDIAN, writing);
+
+            byte[] encoded = new byte[writing.readableBytes()];
+            writing.getBytes(writing.readerIndex(), encoded);
+            assertArrayEquals(new byte[]{0x41, 0, 0, 0}, encoded);
+            assertEquals("A\u0000", SERIALIZER.readField(field, ByteOrder.BIG_ENDIAN, writing));
+            assertEquals(4, writing.readerIndex());
+            assertEquals(0, writing.readableBytes());
+        }
+        finally {
+            writing.release();
+        }
     }
 
     @Test
@@ -508,7 +528,7 @@ public class SchemaSerializerTest
                     <?xml version="1.0" encoding="UTF-8"?>
                     <structs namespace="temp">
                         <struct name="T" endian="BE">
-                            <field name="v" type="cint"/>
+                            <field name="v" type="CInt"/>
                         </struct>
                     </structs>
                     """);

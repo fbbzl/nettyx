@@ -7,7 +7,7 @@ import org.fz.nettyx.beanmodel.valid.BasicArrayBean;
 import org.fz.nettyx.beanmodel.valid.FlexibleBasicArrayBean;
 import org.fz.nettyx.beanmodel.valid.InheritedAccessorBean;
 import org.fz.nettyx.exception.SerializeException;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -62,7 +62,7 @@ public class StructBeanValidationTest {
     public void littleEndianStructSerializesLeastSignificantByteFirst() {
         new StructContext("org.fz.nettyx.beanmodel.valid");
         InheritedAccessorBean value = new InheritedAccessorBean();
-        value.setInherited(new cint(42));
+        value.setInherited(new CInt(42));
 
         ByteBuf output = Unpooled.buffer();
         try {
@@ -80,7 +80,7 @@ public class StructBeanValidationTest {
     public void concreteBasicArrayDoesNotUseConstructorCacheAtRuntime() {
         new StructContext("org.fz.nettyx.beanmodel.valid");
         BiFunction<ByteBuf, ByteOrder, ?> constructor =
-                StructContext.BASIC_CONSTRUCTOR_CACHE.remove(cint.class);
+                StructContext.BASIC_CONSTRUCTOR_CACHE.remove(CInt.class);
         try {
             BasicArrayBean decoded = toStruct(BasicArrayBean.class,
                                               Unpooled.wrappedBuffer(new byte[]{
@@ -91,7 +91,7 @@ public class StructBeanValidationTest {
             assertEquals(Integer.valueOf(2), decoded.getValues()[1].value());
         }
         finally {
-            StructContext.BASIC_CONSTRUCTOR_CACHE.put(cint.class, constructor);
+            StructContext.BASIC_CONSTRUCTOR_CACHE.put(CInt.class, constructor);
         }
     }
 
@@ -99,7 +99,7 @@ public class StructBeanValidationTest {
     public void flexibleConcreteBasicArrayDoesNotUseConstructorCacheAtRuntime() {
         new StructContext("org.fz.nettyx.beanmodel.valid");
         BiFunction<ByteBuf, ByteOrder, ?> constructor =
-                StructContext.BASIC_CONSTRUCTOR_CACHE.remove(cint.class);
+                StructContext.BASIC_CONSTRUCTOR_CACHE.remove(CInt.class);
         try {
             FlexibleBasicArrayBean decoded = toStruct(FlexibleBasicArrayBean.class,
                                                       Unpooled.wrappedBuffer(new byte[]{
@@ -111,7 +111,7 @@ public class StructBeanValidationTest {
             assertEquals(Integer.valueOf(2), decoded.getValues()[1].value());
         }
         finally {
-            StructContext.BASIC_CONSTRUCTOR_CACHE.put(cint.class, constructor);
+            StructContext.BASIC_CONSTRUCTOR_CACHE.put(CInt.class, constructor);
         }
     }
 

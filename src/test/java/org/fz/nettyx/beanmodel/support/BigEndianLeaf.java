@@ -3,7 +3,7 @@ package org.fz.nettyx.beanmodel.support;
 import lombok.Getter;
 import lombok.Setter;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Provides a big-endian integer leaf for nested struct tests.
@@ -17,5 +17,5 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
 @Setter
 public class BigEndianLeaf {
 
-    private cint value;
+    private CInt value;
 }

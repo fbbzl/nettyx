@@ -6,50 +6,52 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import lombok.experimental.UtilityClass;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cdouble;
-import org.fz.nettyx.serializer.basic.c.signed.cfloat;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
-import org.fz.nettyx.serializer.basic.c.signed.clong8;
-import org.fz.nettyx.serializer.basic.c.signed.clonglong;
-import org.fz.nettyx.serializer.basic.c.signed.cshort;
-import org.fz.nettyx.serializer.basic.c.stdint.signed.cint16_t;
-import org.fz.nettyx.serializer.basic.c.stdint.signed.cint32_t;
-import org.fz.nettyx.serializer.basic.c.stdint.signed.cint64_t;
-import org.fz.nettyx.serializer.basic.c.stdint.signed.cint8_t;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.cuint16_t;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.cuint32_t;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.cuint64_t;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.cuint8_t;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuint;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong4;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
-import org.fz.nettyx.serializer.basic.c.unsigned.culonglong;
-import org.fz.nettyx.serializer.basic.c.unsigned.cushort;
-import org.fz.nettyx.serializer.basic.cpp.cppbool;
-import org.fz.nettyx.serializer.basic.cpp.signed.cppdouble;
-import org.fz.nettyx.serializer.basic.cpp.signed.cppfloat;
-import org.fz.nettyx.serializer.basic.cpp.signed.cppint;
-import org.fz.nettyx.serializer.basic.cpp.signed.cpplong4;
-import org.fz.nettyx.serializer.basic.cpp.signed.cpplong8;
-import org.fz.nettyx.serializer.basic.cpp.signed.cpplonglong;
-import org.fz.nettyx.serializer.basic.cpp.signed.cppshort;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppchar16_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppchar32_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppchar8_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppuchar;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppuint;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppulong4;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppulong8;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppulonglong;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppushort;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CDouble;
+import org.fz.nettyx.serializer.basic.c.signed.CFloat;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.basic.c.signed.CLong8;
+import org.fz.nettyx.serializer.basic.c.signed.CLongLong;
+import org.fz.nettyx.serializer.basic.c.signed.CShort;
+import org.fz.nettyx.serializer.basic.c.stdint.signed.CInt16T;
+import org.fz.nettyx.serializer.basic.c.stdint.signed.CInt32T;
+import org.fz.nettyx.serializer.basic.c.stdint.signed.CInt64T;
+import org.fz.nettyx.serializer.basic.c.stdint.signed.CInt8T;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt16T;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt32T;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt64T;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt8T;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong4;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLongLong;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.basic.cpp.CppBool;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppDouble;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppFloat;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppInt;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppLong4;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppLong8;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppLongLong;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppShort;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar16T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar32T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar8T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuChar;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuInt;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuLong4;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuLong8;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuLongLong;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuShort;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
@@ -67,8 +69,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * resolves basic wire types (like cint, cushort) by simple class name,
- * reusing the shared {@link Basic} type system
+ * Resolves {@link Basic} types by their Java simple class names.
  *
  * @author fengbinbin
  * @version 1.0
@@ -84,9 +85,9 @@ public class BasicTypeResolver
     private static final BigInteger MAX_UNSIGNED_BYTE              = BigInteger.valueOf(0xFF);
     private static final BigInteger MAX_UNSIGNED_SHORT             = BigInteger.valueOf(0xFFFF);
     private static final BigInteger MAX_UNSIGNED_INT               = BigInteger.valueOf(0xFFFF_FFFFL);
-    private static final BigDecimal MAX_UNSIGNED_BYTE_EXCLUSIVE    = BigDecimal.valueOf(0x100);
-    private static final BigDecimal MAX_UNSIGNED_SHORT_EXCLUSIVE   = BigDecimal.valueOf(0x1_0000);
-    private static final BigDecimal MAX_UNSIGNED_INT_EXCLUSIVE     = BigDecimal.valueOf(0x1_0000_0000L);
+    private static final BigDecimal MAX_UNSIGNED_BYTE_EXCLUSIVE    = new BigDecimal("256");
+    private static final BigDecimal MAX_UNSIGNED_SHORT_EXCLUSIVE   = new BigDecimal("65536");
+    private static final BigDecimal MAX_UNSIGNED_INT_EXCLUSIVE     = new BigDecimal("4294967296");
 
     private static final Map<String, Class<? extends Basic<?>>>           BASIC_TYPE_CACHE        = new ConcurrentHashMap<>(64);
     private static final Map<Class<? extends Basic<?>>, Integer>          BASIC_SIZE_CACHE        = new ConcurrentHashMap<>(64);
@@ -97,7 +98,7 @@ public class BasicTypeResolver
 
     static {
         Set<Class<?>> scanned = ClassScanner.scanPackage(
-                "org.fz.nettyx.serializer.basic",
+                Basic.class.getPackageName(),
                 clazz -> Basic.class.isAssignableFrom(clazz)
                          && clazz != Basic.class
                          && !Modifier.isAbstract(clazz.getModifiers()));
@@ -118,7 +119,7 @@ public class BasicTypeResolver
     }
 
     /**
-     * resolve basic type by simple name like cint, cushort
+     * Resolves a schema type by its Java simple class name, such as {@code CInt}.
      */
     public static Class<? extends Basic<?>> resolve(String typeName)
     {
@@ -218,44 +219,45 @@ public class BasicTypeResolver
     }
 
     // Built-in aliases keep the same conversion and wire format as their representative type.
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     enum ValueWireType
     {
-        SIGNED_BYTE(cchar.class, (buf, order, value) -> new cchar(intValue(value)).write(buf, order), cint8_t.class),
-        UNSIGNED_BYTE(cuchar.class, (buf, order, value) -> {
+        SIGNED_BYTE(CChar.class, (buf, order, value) -> new CChar(intValue(value)).write(buf, order), CInt8T.class),
+        UNSIGNED_BYTE(CuChar.class, (buf, order, value) -> {
             int number = (int) unsignedIntegerValue(value, MAX_UNSIGNED_BYTE, MAX_UNSIGNED_BYTE_EXCLUSIVE, "unsigned byte");
-            new cuchar(number).write(buf, order);
-        }, cuint8_t.class, cppchar8_t.class, cppuchar.class),
-        SIGNED_SHORT(cshort.class, (buf, order, value) -> new cshort(intValue(value)).write(buf, order),
-                     cint16_t.class, cppshort.class),
-        UNSIGNED_SHORT(cushort.class, (buf, order, value) -> {
+            new CuChar(number).write(buf, order);
+        }, CuInt8T.class, CppChar8T.class, CppuChar.class),
+        SIGNED_SHORT(CShort.class, (buf, order, value) -> new CShort(intValue(value)).write(buf, order),
+                     CInt16T.class, CppShort.class),
+        UNSIGNED_SHORT(CuShort.class, (buf, order, value) -> {
             int number = (int) unsignedIntegerValue(value, MAX_UNSIGNED_SHORT, MAX_UNSIGNED_SHORT_EXCLUSIVE, "unsigned short");
-            new cushort(number).write(buf, order);
-        }, cuint16_t.class, cppushort.class),
-        SIGNED_INT(cint.class, (buf, order, value) -> new cint(intValue(value)).write(buf, order),
-                   clong4.class, cint32_t.class, cppint.class, cpplong4.class),
-        SIGNED_LONG(clong8.class, (buf, order, value) -> new clong8(longValue(value)).write(buf, order),
-                    clonglong.class, cint64_t.class, cpplong8.class, cpplonglong.class),
-        UNSIGNED_INT(cuint.class, (buf, order, value) -> {
+            new CuShort(number).write(buf, order);
+        }, CuInt16T.class, CppuShort.class),
+        SIGNED_INT(CInt.class, (buf, order, value) -> new CInt(intValue(value)).write(buf, order),
+                   CLong4.class, CInt32T.class, CppInt.class, CppLong4.class),
+        SIGNED_LONG(CLong8.class, (buf, order, value) -> new CLong8(longValue(value)).write(buf, order),
+                    CLongLong.class, CInt64T.class, CppLong8.class, CppLongLong.class),
+        UNSIGNED_INT(CuInt.class, (buf, order, value) -> {
             long number = unsignedIntegerValue(value, MAX_UNSIGNED_INT, MAX_UNSIGNED_INT_EXCLUSIVE, "unsigned int");
-            new cuint(number).write(buf, order);
-        }, culong4.class, cuint32_t.class, cppuint.class, cppulong4.class, cppchar32_t.class),
-        UNSIGNED_LONG(culong8.class, (buf, order, value) -> new culong8(unsignedBigIntegerValue(value)).write(buf, order),
-                      culonglong.class, cuint64_t.class, cppulong8.class, cppulonglong.class),
-        FLOAT(cfloat.class, (buf, order, value) -> new cfloat(floatValue(value)).write(buf, order), cppfloat.class),
-        DOUBLE(cdouble.class, (buf, order, value) -> new cdouble(doubleValue(value)).write(buf, order), cppdouble.class),
-        BOOLEAN(cppbool.class, (buf, order, value) -> new cppbool(Convert.convert(Boolean.class, value)).write(buf, order)),
-        CHAR16(cppchar16_t.class, (buf, order, value) ->
-                new cppchar16_t(Convert.convert(Character.class, value)).write(buf, order));
+            new CuInt(number).write(buf, order);
+        }, CuLong4.class, CuInt32T.class, CppuInt.class, CppuLong4.class, CppChar32T.class),
+        UNSIGNED_LONG(CuLong8.class, (buf, order, value) -> new CuLong8(unsignedBigIntegerValue(value)).write(buf, order),
+                      CuLongLong.class, CuInt64T.class, CppuLong8.class, CppuLongLong.class),
+        FLOAT(CFloat.class, (buf, order, value) -> new CFloat(floatValue(value)).write(buf, order), CppFloat.class),
+        DOUBLE(CDouble.class, (buf, order, value) -> new CDouble(doubleValue(value)).write(buf, order), CppDouble.class),
+        BOOLEAN(CppBool.class, (buf, order, value) -> new CppBool(Convert.convert(Boolean.class, value)).write(buf, order)),
+        CHAR16(CppChar16T.class, (buf, order, value) ->
+                new CppChar16T(Convert.convert(Character.class, value)).write(buf, order));
 
         private static final BigInteger MAX_UNSIGNED_LONG              = BigInteger.ONE.shiftLeft(Long.SIZE).subtract(BigInteger.ONE);
-        private static final BigDecimal MIN_UNSIGNED_DECIMAL_EXCLUSIVE = BigDecimal.valueOf(-1);
+        private static final BigDecimal MIN_UNSIGNED_DECIMAL_EXCLUSIVE = new BigDecimal("-1");
         private static final BigDecimal MAX_UNSIGNED_LONG_EXCLUSIVE    = new BigDecimal("18446744073709551616");
 
         private static final Map<Class<?>, ValueWireType> BY_CLASS = indexBuiltInTypes();
 
-        private final Class<? extends Basic<?>> basicClass;
-        private final BasicValueWriter writer;
-        private final Class<?>[] aliases;
+        Class<? extends Basic<?>> basicClass;
+        BasicValueWriter writer;
+        Class<?>[] aliases;
 
         ValueWireType(Class<? extends Basic<?>> basicClass, BasicValueWriter writer, Class<?>... aliases)
         {

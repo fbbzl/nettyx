@@ -151,6 +151,30 @@ public class BinsTest {
     }
 
     @Test
+    public void rejectsInvalidBitsBeforeChangingTheSequence() {
+        Bins bins = Bins.fromByte(1);
+
+        assertThrows(IllegalArgumentException.class, () -> bins.set(0, 256));
+        assertThrows(IllegalArgumentException.class, () -> bins.set(0, (byte) -1));
+        assertThrows(IllegalArgumentException.class, () -> bins.replace(0, 0, 2));
+        assertThrows(IllegalArgumentException.class, () -> bins.replace(0, new byte[]{0, 2}));
+        assertEquals(1, bins.getByte(0, 8));
+    }
+
+    @Test
+    public void changingTheReturnedArrayDoesNotChangeTheBits() {
+        Bins bins = Bins.fromByte(1);
+
+        byte[] bits = bins.getBinaries();
+        assertEquals(1, bits[7]);
+        bits[7] = 2;
+
+        assertEquals(1, bins.get(0));
+        assertEquals(1, bins.getByte(0, 8));
+        assertEquals("00000001", bins.toString());
+    }
+
+    @Test
     public void rejectsOverflowAndInvalidRanges() {
         assertThrows(IllegalArgumentException.class, () -> Bins.fromByte(256));
         assertThrows(IllegalArgumentException.class, () -> Bins.fromShort(65536));

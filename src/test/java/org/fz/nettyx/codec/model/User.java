@@ -6,9 +6,9 @@ import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.cuint8_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppushort;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt8T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuShort;
 
 /**
  * Combines generic fields, nested structs, fixed arrays, and an excluded transient field for codec tests.
@@ -24,11 +24,11 @@ public class User<T, W, G> {
 
     @ToCharSequence(bufferLength = 2)
     String xname;
-    clong4 uid;
+    CLong4 uid;
     @ToArray(length = 5)
-    cppushort[] qqNames;
+    CppuShort[] qqNames;
     @ToArray(length = 5)
-    cppushort[] ss;
+    CppuShort[] ss;
     @ToArray(length = 5)
     You[]       tts;
 
@@ -44,6 +44,6 @@ public class User<T, W, G> {
     @ToArray(length = 5)
     W[] wives121212;
 
-    transient cuint8_t uname;
+    transient CuInt8T uname;
 
 }

@@ -5,9 +5,9 @@
         <field name="value" type="char" length="32"/>
     </struct>
     <struct name="CIntMessage" endian="LE">
-        <field name="value" type="cint"/>
+        <field name="value" type="CInt"/>
     </struct>
     <struct name="CppIntMessage" endian="LE">
-        <field name="value" type="cppint"/>
+        <field name="value" type="CppInt"/>
     </struct>
 </structs>

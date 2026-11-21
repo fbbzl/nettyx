@@ -15,9 +15,9 @@ import org.fz.nettyx.codec.model.GenericPair;
 import org.fz.nettyx.codec.model.GenericTriple;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -43,7 +43,7 @@ import static org.junit.Assert.*;
 public class NestedGenericCompositionTest {
 
     private static final Type PAIR_ARRAY =
-            new TypeReference<GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>>>() {}.getType();
+            new TypeReference<GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {}.getType();
 
     @BeforeClass
     public static void scanModels() {
@@ -52,12 +52,12 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void nestedBranchesPreserveEachArgumentPositionAndLeafValue() {
-        Type type = new TypeReference<GenericBox<GenericPair<GenericBox<cint>,
-                GenericTriple<cchar, GenericBox<clong4>, GenericPair<cchar, cint>>>>>() {}.getType();
+        Type type = new TypeReference<GenericBox<GenericPair<GenericBox<CInt>,
+                GenericTriple<CChar, GenericBox<CLong4>, GenericPair<CChar, CInt>>>>>() {}.getType();
         byte[] expected = ByteBuffer.allocate(14).order(ByteOrder.nativeOrder())
                 .putInt(0x12345678).put((byte) 7).putInt(-123456789).put((byte) -9).putInt(42).array();
-        GenericBox<GenericPair<GenericBox<cint>,
-                GenericTriple<cchar, GenericBox<clong4>, GenericPair<cchar, cint>>>> bean = decode(type, expected);
+        GenericBox<GenericPair<GenericBox<CInt>,
+                GenericTriple<CChar, GenericBox<CLong4>, GenericPair<CChar, CInt>>>> bean = decode(type, expected);
 
         assertEquals(Integer.valueOf(0x12345678), bean.getValue().getFirst().getValue().value());
         var branch = bean.getValue().getSecond();
@@ -70,25 +70,25 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void repeatedNestedArgumentsDoNotShareDecodedInstances() {
-        Type type = new TypeReference<GenericPair<GenericBox<cint>, GenericBox<cint>>>() {}.getType();
+        Type type = new TypeReference<GenericPair<GenericBox<CInt>, GenericBox<CInt>>>() {}.getType();
         byte[] expected = ints(11, 22);
-        GenericPair<GenericBox<cint>, GenericBox<cint>> bean = decode(type, expected);
+        GenericPair<GenericBox<CInt>, GenericBox<CInt>> bean = decode(type, expected);
 
         assertEquals(Integer.valueOf(11), bean.getFirst().getValue().value());
         assertEquals(Integer.valueOf(22), bean.getSecond().getValue().value());
         assertNotSame(bean.getFirst(), bean.getSecond());
         assertNotSame(bean.getFirst().getValue(), bean.getSecond().getValue());
-        bean.getFirst().setValue(new cint(33));
+        bean.getFirst().setValue(new CInt(33));
         assertEquals(Integer.valueOf(22), bean.getSecond().getValue().value());
         assertArrayEquals(ints(33, 22), encode(type, bean));
     }
 
     @Test
     public void innermostStructControlsBigEndianInsideLittleEndianWrappers() {
-        Type type = new TypeReference<LittleEndianGenericValue<GenericBox<BigEndianGenericValue<cint>>>>()
+        Type type = new TypeReference<LittleEndianGenericValue<GenericBox<BigEndianGenericValue<CInt>>>>()
                 {}.getType();
         byte[] expected = {1, 2, 3, 4};
-        LittleEndianGenericValue<GenericBox<BigEndianGenericValue<cint>>> bean = decode(type, expected);
+        LittleEndianGenericValue<GenericBox<BigEndianGenericValue<CInt>>> bean = decode(type, expected);
 
         assertEquals(Integer.valueOf(0x01020304), bean.getValue().getValue().getValue().value());
         assertArrayEquals(expected, encode(type, bean));
@@ -96,10 +96,10 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void innermostStructControlsLittleEndianInsideBigEndianWrappers() {
-        Type type = new TypeReference<BigEndianGenericValue<GenericBox<LittleEndianGenericValue<cint>>>>()
+        Type type = new TypeReference<BigEndianGenericValue<GenericBox<LittleEndianGenericValue<CInt>>>>()
                 {}.getType();
         byte[] expected = {4, 3, 2, 1};
-        BigEndianGenericValue<GenericBox<LittleEndianGenericValue<cint>>> bean = decode(type, expected);
+        BigEndianGenericValue<GenericBox<LittleEndianGenericValue<CInt>>> bean = decode(type, expected);
 
         assertEquals(Integer.valueOf(0x01020304), bean.getValue().getValue().getValue().value());
         assertArrayEquals(expected, encode(type, bean));
@@ -108,7 +108,7 @@ public class NestedGenericCompositionTest {
     @Test
     public void fixedAndFlexibleArraysRetainNestedPairTypesAndValues() {
         byte[] expected = pairBytes(11, 22, 33, 44);
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = decode(PAIR_ARRAY, expected);
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = decode(PAIR_ARRAY, expected);
 
         assertEquals(GenericBox[].class, bean.getFixed().getClass());
         assertEquals(GenericBox[].class, bean.getFlexible().getClass());
@@ -124,7 +124,7 @@ public class NestedGenericCompositionTest {
     @Test
     public void nestedStructArraySupportsAnEmptyFlexibleTail() {
         byte[] expected = pairBytes(12, 23);
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = decode(PAIR_ARRAY, expected);
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = decode(PAIR_ARRAY, expected);
 
         assertEquals(0, bean.getFlexible().length);
         assertPair(bean.getFixed()[0], 12);
@@ -134,11 +134,11 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void nullNestedStructArrayUsesTheResolvedElementWidth() {
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = new GenericStructArrayBean<>();
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = new GenericStructArrayBean<>();
         byte[] actual = encode(PAIR_ARRAY, bean);
 
         assertArrayEquals(new byte[10], actual);
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> decoded = decode(PAIR_ARRAY, actual);
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> decoded = decode(PAIR_ARRAY, actual);
         assertPair(decoded.getFixed()[0], 0);
         assertPair(decoded.getFixed()[1], 0);
         assertEquals(0, decoded.getFlexible().length);
@@ -146,14 +146,14 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void shortFixedNestedArrayPadsTheMissingElement() {
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = pairArray(17);
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = pairArray(17);
 
         assertArrayEquals(pairBytes(17, 0), encode(PAIR_ARRAY, bean));
     }
 
     @Test
     public void nullElementInFixedNestedArrayDoesNotChangeFollowingOffsets() {
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = pairArray(0, 27);
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = pairArray(0, 27);
         bean.getFixed()[0] = null;
 
         assertArrayEquals(pairBytes(0, 27), encode(PAIR_ARRAY, bean));
@@ -161,7 +161,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void longFixedNestedArrayEncodesOnlyItsDeclaredLength() {
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = pairArray(17, 27, 37);
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = pairArray(17, 27, 37);
 
         assertArrayEquals(pairBytes(17, 27), encode(PAIR_ARRAY, bean));
     }
@@ -182,9 +182,9 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void genericWrapperCanContainAnArrayOfOtherGenericWrappers() {
-        Type type = new TypeReference<GenericBox<GenericStructArrayBean<GenericBox<cint>>>>() {}.getType();
+        Type type = new TypeReference<GenericBox<GenericStructArrayBean<GenericBox<CInt>>>>() {}.getType();
         byte[] expected = ints(3, 5, 7);
-        GenericBox<GenericStructArrayBean<GenericBox<cint>>> bean = decode(type, expected);
+        GenericBox<GenericStructArrayBean<GenericBox<CInt>>> bean = decode(type, expected);
 
         assertEquals(Integer.valueOf(3), bean.getValue().getFixed()[0].getValue().value());
         assertEquals(Integer.valueOf(5), bean.getValue().getFixed()[1].getValue().value());
@@ -195,9 +195,9 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void fixedGenericArraysCanBeNestedInsideFixedGenericArrays() {
-        Type type = new TypeReference<FixedArray<FixedArray<GenericBox<cint>>>>() {}.getType();
+        Type type = new TypeReference<FixedArray<FixedArray<GenericBox<CInt>>>>() {}.getType();
         byte[] expected = ints(11, 22, 33, 44);
-        FixedArray<FixedArray<GenericBox<cint>>> bean = decode(type, expected);
+        FixedArray<FixedArray<GenericBox<CInt>>> bean = decode(type, expected);
 
         assertEquals(FixedArray[].class, bean.getValues().getClass());
         assertEquals(2, bean.getValues().length);
@@ -226,10 +226,10 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void parameterizedInheritanceSubstitutesAlreadyParameterizedArguments() {
-        Type type = new TypeReference<Hierarchy<GenericBox<cchar>, GenericBox<cint>>>() {}.getType();
+        Type type = new TypeReference<Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType();
         byte[] expected = ByteBuffer.allocate(9).order(ByteOrder.nativeOrder())
                 .putInt(13).put((byte) 17).putInt(19).array();
-        Hierarchy<GenericBox<cchar>, GenericBox<cint>> bean = decode(type, expected);
+        Hierarchy<GenericBox<CChar>, GenericBox<CInt>> bean = decode(type, expected);
 
         assertEquals(Integer.valueOf(13), bean.getFirst().getFirst().getValue().getValue().value());
         assertEquals(Byte.valueOf((byte) 17), bean.getFirst().getSecond().getValue().value());
@@ -239,9 +239,9 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void inheritedGenericArrayResolvesItsNestedElementType() {
-        Type type = new TypeReference<WrappedArray<GenericPair<cint, cchar>>>() {}.getType();
+        Type type = new TypeReference<WrappedArray<GenericPair<CInt, CChar>>>() {}.getType();
         byte[] expected = pairBytes(21, 31);
-        WrappedArray<GenericPair<cint, cchar>> bean = decode(type, expected);
+        WrappedArray<GenericPair<CInt, CChar>> bean = decode(type, expected);
 
         assertEquals(GenericBox[].class, bean.getValues().getClass());
         assertPair(bean.getValues()[0], 21);
@@ -251,8 +251,8 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void nestedRootsWithSwappedTypeArgumentsStayIsolatedWhenInterleaved() {
-        Type first = new TypeReference<GenericBox<GenericPair<cint, cchar>>>() {}.getType();
-        Type second = new TypeReference<GenericBox<GenericPair<cchar, cint>>>() {}.getType();
+        Type first = new TypeReference<GenericBox<GenericPair<CInt, CChar>>>() {}.getType();
+        Type second = new TypeReference<GenericBox<GenericPair<CChar, CInt>>>() {}.getType();
         for (int repeat = 0; repeat < 12; repeat++) {
             assertSwappedRoots(first, second, repeat + 1);
         }
@@ -260,8 +260,8 @@ public class NestedGenericCompositionTest {
 
     @Test(timeout = 15_000)
     public void nestedRootsWithSwappedTypeArgumentsStayIsolatedAcrossThreads() throws Exception {
-        Type first = new TypeReference<GenericBox<GenericPair<cint, cchar>>>() {}.getType();
-        Type second = new TypeReference<GenericBox<GenericPair<cchar, cint>>>() {}.getType();
+        Type first = new TypeReference<GenericBox<GenericPair<CInt, CChar>>>() {}.getType();
+        Type second = new TypeReference<GenericBox<GenericPair<CChar, CInt>>>() {}.getType();
         ExecutorService executor = Executors.newFixedThreadPool(4);
         try {
             List<Future<?>> tasks = new ArrayList<>();
@@ -284,8 +284,8 @@ public class NestedGenericCompositionTest {
     @Test
     public void deeplyNestedUnsupportedLeafTypesAreRejected() {
         Type stringLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<String>>>>() {}.getType();
-        Type arrayLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<cint[]>>>>() {}.getType();
-        Type wildcardLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<? extends cint>>>>()
+        Type arrayLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<CInt[]>>>>() {}.getType();
+        Type wildcardLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<? extends CInt>>>>()
                 {}.getType();
         Type rawLeaf = new TypeReference<GenericBox<GenericBox<GenericBox>>>() {}.getType();
         for (Type type : new Type[]{stringLeaf, arrayLeaf, wildcardLeaf, rawLeaf}) {
@@ -298,12 +298,12 @@ public class NestedGenericCompositionTest {
                 .putInt(0x12340000 + value).put((byte) value).array();
         byte[] charFirst = ByteBuffer.allocate(5).order(ByteOrder.nativeOrder())
                 .put((byte) -value).putInt(0x56780000 + value).array();
-        GenericBox<GenericPair<cint, cchar>> firstBean = decode(first, intFirst);
-        GenericBox<GenericPair<cchar, cint>> secondBean = decode(second, charFirst);
-        assertEquals(cint.class, firstBean.getValue().getFirst().getClass());
+        GenericBox<GenericPair<CInt, CChar>> firstBean = decode(first, intFirst);
+        GenericBox<GenericPair<CChar, CInt>> secondBean = decode(second, charFirst);
+        assertEquals(CInt.class, firstBean.getValue().getFirst().getClass());
         assertEquals(Integer.valueOf(0x12340000 + value), firstBean.getValue().getFirst().value());
         assertEquals(Byte.valueOf((byte) value), firstBean.getValue().getSecond().value());
-        assertEquals(cchar.class, secondBean.getValue().getFirst().getClass());
+        assertEquals(CChar.class, secondBean.getValue().getFirst().getClass());
         assertEquals(Byte.valueOf((byte) -value), secondBean.getValue().getFirst().value());
         assertEquals(Integer.valueOf(0x56780000 + value), secondBean.getValue().getSecond().value());
         assertArrayEquals(intFirst, encode(first, firstBean));
@@ -311,25 +311,25 @@ public class NestedGenericCompositionTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> pairArray(int... values) {
-        GenericBox<GenericPair<cint, cchar>>[] fixed = new GenericBox[values.length];
+    private static GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> pairArray(int... values) {
+        GenericBox<GenericPair<CInt, CChar>>[] fixed = new GenericBox[values.length];
         for (int i = 0; i < values.length; i++) {
-            GenericPair<cint, cchar> pair = new GenericPair<>();
-            pair.setFirst(new cint(values[i]));
-            pair.setSecond(new cchar(values[i]));
+            GenericPair<CInt, CChar> pair = new GenericPair<>();
+            pair.setFirst(new CInt(values[i]));
+            pair.setSecond(new CChar(values[i]));
             fixed[i] = new GenericBox<>();
             fixed[i].setValue(pair);
         }
-        GenericStructArrayBean<GenericBox<GenericPair<cint, cchar>>> bean = new GenericStructArrayBean<>();
+        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>> bean = new GenericStructArrayBean<>();
         bean.setFixed(fixed);
         return bean;
     }
 
-    private static void assertPair(GenericBox<GenericPair<cint, cchar>> box, int expected) {
+    private static void assertPair(GenericBox<GenericPair<CInt, CChar>> box, int expected) {
         assertNotNull(box);
-        assertEquals(cint.class, box.getValue().getFirst().getClass());
+        assertEquals(CInt.class, box.getValue().getFirst().getClass());
         assertEquals(Integer.valueOf(expected), box.getValue().getFirst().value());
-        assertEquals(cchar.class, box.getValue().getSecond().getClass());
+        assertEquals(CChar.class, box.getValue().getSecond().getClass());
         assertEquals(Byte.valueOf((byte) expected), box.getValue().getSecond().value());
     }
 

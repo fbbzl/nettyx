@@ -8,6 +8,8 @@ import io.netty.channel.CombinedChannelDuplexHandler;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.MessageToByteEncoder;
 import io.netty.util.ReferenceCountUtil;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.codec.EscapeCodec.EscapeDecoder;
 import org.fz.nettyx.codec.EscapeCodec.EscapeEncoder;
@@ -16,7 +18,6 @@ import org.fz.nettyx.util.HexKit;
 import java.util.*;
 import java.util.Map.Entry;
 
-import static cn.hutool.core.util.ArrayUtil.isEmpty;
 import static io.netty.buffer.ByteBufUtil.getBytes;
 
 /**
@@ -47,9 +48,10 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
      * @since 2022-01-29
      */
     @SuppressWarnings("all")
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class EscapeDecoder extends ByteToMessageDecoder {
 
-        private final EscapeMap map;
+        EscapeMap map;
 
         public EscapeDecoder(EscapeMap map)
         {
@@ -63,7 +65,8 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         {
             ByteBuf decode = null;
             try {
-                decode = doEscape(in, map.biMap);
+                if (map.isEmpty()) decode = in.readRetainedSlice(in.readableBytes());
+                else              decode = doEscape(in, map.biMap);
                 out.add(decode);
             } catch (Exception e) {
                 ReferenceCountUtil.release(decode);
@@ -80,9 +83,10 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
      * @since 2022-01-29
      */
     @SuppressWarnings("all")
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class EscapeEncoder extends MessageToByteEncoder<ByteBuf> {
 
-        private final EscapeMap map;
+        EscapeMap map;
 
         public EscapeEncoder(EscapeMap map) {
             this.map = map.snapshot();
@@ -96,6 +100,11 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
                 ByteBuf               msg,
                 ByteBuf               out)
         {
+            if (map.isEmpty()) {
+                out.writeBytes(msg);
+                return;
+            }
+
             ByteBuf encoded = doEscape(msg, map.biMap);
             try {
                 out.writeBytes(encoded);
@@ -122,8 +131,6 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
 
     static ByteBuf doEscape(ByteBuf msgBuf, Map<byte[], byte[]> map)
     {
-        if (isEmpty(map)) return msgBuf.retain();
-
         final ByteBuf escaped = msgBuf.alloc().buffer();
         try {
             while (msgBuf.readableBytes() > 0) {
@@ -186,9 +193,10 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
      * @version 1.0
      * @since 2022-01-29
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class EscapeMap {
-        private final BiMap<byte[], byte[]> biMap;
-        private final boolean inverse;
+        BiMap<byte[], byte[]> biMap;
+        boolean inverse;
 
         public EscapeMap() {
             this.biMap = new BiMap<>(new HashMap<>());
@@ -245,8 +253,8 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         }
 
         public void putBuf(ByteBuf real, ByteBuf replacement) {
-            byte[] realBytes        = new byte[real.readableBytes()],
-                   replacementBytes = new byte[replacement.readableBytes()];
+            byte[] realBytes        = new byte[real.readableBytes()];
+            byte[] replacementBytes = new byte[replacement.readableBytes()];
 
             real.readBytes(realBytes);
             replacement.readBytes(replacementBytes);

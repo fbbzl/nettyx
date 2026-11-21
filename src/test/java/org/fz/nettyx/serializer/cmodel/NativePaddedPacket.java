@@ -1,9 +1,9 @@
 package org.fz.nettyx.serializer.cmodel;
 
 import lombok.Data;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuint;
-import org.fz.nettyx.serializer.basic.c.unsigned.cushort;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
@@ -12,10 +12,10 @@ import org.fz.nettyx.serializer.struct.annotation.ToArray;
 @Data
 @Struct(endian = Struct.Endian.NATIVE)
 public class NativePaddedPacket {
-    private cuchar kind;
+    private CuChar kind;
     @Chunk(length = 3)
     private byte[] alignment;
-    private cuint messageId;
+    private CuInt messageId;
     @ToArray(length = 2)
-    private cushort[] samples;
+    private CuShort[] samples;
 }

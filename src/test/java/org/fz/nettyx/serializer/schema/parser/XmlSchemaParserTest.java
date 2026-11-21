@@ -54,8 +54,8 @@ public class XmlSchemaParserTest {
     public void parsesNativeEndianAndRejectsInvalidXmlDefinitions()
     {
         String valid = "<structs namespace=\"x\"><struct name=\"S\" endian=\"NATIVE\">"
-                       + "<field name=\"v\" type=\"cint\"/><field name=\"text\" type=\"char\" length=\"4\" charset=\"UTF-8\"/>"
-                       + "<field name=\"raw\" type=\"byte\" length=\"2\"/><field name=\"values\" type=\"cint\" array=\"*\"/>"
+                       + "<field name=\"v\" type=\"CInt\"/><field name=\"text\" type=\"char\" length=\"4\" charset=\"UTF-8\"/>"
+                       + "<field name=\"raw\" type=\"byte\" length=\"2\"/><field name=\"values\" type=\"CInt\" array=\"*\"/>"
                        + "</struct></structs>";
         assertEquals(1, parse(valid).size());
 
@@ -69,9 +69,9 @@ public class XmlSchemaParserTest {
                 "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"char\" length=\"1\" array=\"1\"/></struct></structs>",
                 "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"byte\"/></struct></structs>",
                 "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"byte\" length=\"1\" array=\"1\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"cint\" length=\"1\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"cint\" array=\"bad\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field type=\"cint\"/></struct></structs>"
+                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"CInt\" length=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"CInt\" array=\"bad\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><field type=\"CInt\"/></struct></structs>"
         };
         for (String xml : invalid)
             assertThrows(StructDefinitionException.class, () -> parse(xml));
@@ -83,12 +83,12 @@ public class XmlSchemaParserTest {
         String json = "{\"namespace\":\"x\",\"structs\":[{\"name\":\"Child\"},{\"name\":\"S\",\"fields\":["
                       + "{\"name\":\"text\",\"type\":\"char\",\"length\":\"4\"},"
                       + "{\"name\":\"raw\",\"type\":\"byte\",\"length\":\"2\"},"
-                      + "{\"name\":\"values\",\"type\":\"cint\",\"array\":\"2\"},"
+                      + "{\"name\":\"values\",\"type\":\"CInt\",\"array\":\"2\"},"
                       + "{\"name\":\"children\",\"struct\":\"Child\",\"array\":\"*\"}]}]}";
         String xml = "<structs namespace=\"x\"><struct name=\"Child\"/><struct name=\"S\">"
                      + "<field name=\"text\" type=\"char\" length=\"4\"/>"
                      + "<field name=\"raw\" type=\"byte\" length=\"2\"/>"
-                     + "<field name=\"values\" type=\"cint\" array=\"2\"/>"
+                     + "<field name=\"values\" type=\"CInt\" array=\"2\"/>"
                      + "<field name=\"children\" struct=\"Child\" array=\"*\"/>"
                      + "</struct></structs>";
 

@@ -1,8 +1,10 @@
 package org.fz.nettyx.ssl;
 
 
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.FieldDefaults;
 import lombok.experimental.UtilityClass;
 
 import javax.net.ssl.KeyManagerFactory;
@@ -50,9 +52,10 @@ public class SslContextFactory {
      * @since 2022-01-24
      */
     @RequiredArgsConstructor(access = PACKAGE)
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class OneWay {
 
-        private final String protocol;
+        String protocol;
 
         /**
          * Gets server context.
@@ -140,9 +143,10 @@ public class SslContextFactory {
      * @since 2022-01-24
      */
     @RequiredArgsConstructor(access = PACKAGE)
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class TwoWay {
 
-        private final String protocol;
+        String protocol;
 
         /**
          * Gets server context.

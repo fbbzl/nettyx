@@ -4,11 +4,12 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.math.BigInteger;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,7 +50,7 @@ public class SchemaViewTest
     @Test
     public void schemaMetadataCannotBeChangedThroughCollectionOrArrayAliases()
     {
-        List<Schema.SchemaField> fields = new ArrayList<>(List.of(Schema.SchemaField.basicField("id", cint.class)));
+        List<Schema.SchemaField> fields = new ArrayList<>(List.of(Schema.SchemaField.basicField("id", CInt.class)));
         Schema                   schema = new Schema("device", "Message", ByteOrder.BIG_ENDIAN, fields);
 
         fields.clear();
@@ -75,17 +76,12 @@ public class SchemaViewTest
 
         assertEquals(7, id);
         assertEquals(1_234_567_890_123L, timestamp);
-        assertEquals("netty", name);
+        assertEquals("netty\u0000\u0000\u0000", name);
         assertArrayEquals(new byte[]{9, 8, 7}, payload);
         assertEquals(-5, view.getByte("byteValue"));
         assertEquals(1234, view.getShort("shortValue"));
-        assertEquals(1234.0F, view.getFloat("shortValue"), 0.0F);
-        assertEquals(7.0F, view.getFloat("id"), 0.0F);
-        assertEquals(7.0D, view.getDouble("id"), 0.0D);
         assertEquals(1.5F, view.getFloat("ratio"), 0.0F);
         assertEquals(36.6D, view.getDouble("temperature"), 0.0D);
-        assertEquals(1.5D, view.getDouble("ratio"), 0.0D);
-        assertEquals(1_234_567_890_123D, view.getDouble("timestamp"), 0.0D);
         assertTrue(view.getBoolean("active"));
         assertEquals(List.of((short) 11, (short) 22), view.getList("values"));
         assertEquals(Map.of("x", 100, "y", 200), view.getMap("point"));
@@ -192,52 +188,40 @@ public class SchemaViewTest
         assertTypeError(() -> view.getInt("timestamp"), "device.Message", "timestamp", "int", "java.lang.Long");
         assertTypeError(() -> view.getDouble("timestamp"), "device.Message", "timestamp", "double", "java.lang.Long");
         assertTypeError(() -> view.getFloat("temperature"), "device.Message", "temperature", "float", "java.lang.Double");
+        assertTypeError(() -> view.getDouble("ratio"), "device.Message", "ratio", "double", "java.lang.Float");
         assertTypeError(() -> view.getBoolean("id"), "device.Message", "id", "boolean", "java.lang.Integer");
         assertTypeError(() -> view.getInt(null), "device.Message", "null", "int", "missing");
         assertTypeError(() -> view.getString("payload"), "device.Message", "payload", "String", "byte[]");
-
-        SchemaView floatPrecision = serializer.view(messageBuffer(false, 5, 1_000_000_000_000_000_000L));
-        assertTypeError(() -> floatPrecision.getFloat("timestamp"),
-                        "device.Message", "timestamp", "float", "java.lang.Long");
 
         SchemaView nullable = CONTEXT.serializer("device.Nullable").view(Unpooled.wrappedBuffer(new byte[1]));
         assertTypeError(() -> nullable.getInt("value"), "device.Nullable", "value", "int", "null");
     }
 
     @Test
-    public void viewCoversIntegerBoundsAndUnsignedBigIntegerConversions()
+    public void numericGettersRejectOtherIntegerTypesEvenWhenValuesFit()
     {
-        ByteBuf bounds = messageBuffer(false, 5, 50L);
+        ByteBuf source = messageBuffer(false, 5, 50L);
         try {
-            SchemaView view = CONTEXT.serializer("device.Message").view(bounds);
-            bounds.setByte(0, Byte.MIN_VALUE);
-            assertEquals(Byte.MIN_VALUE, view.getByte("byteValue"));
-            bounds.setByte(0, Byte.MAX_VALUE);
-            assertEquals(Byte.MAX_VALUE, view.getByte("byteValue"));
-
-            bounds.setIntLE(3, 128);
+            SchemaView view = CONTEXT.serializer("device.Message").view(source);
             assertTypeError(() -> view.getByte("id"), "device.Message", "id", "byte", "java.lang.Integer");
-            bounds.setIntLE(3, -129);
-            assertTypeError(() -> view.getByte("id"), "device.Message", "id", "byte", "java.lang.Integer");
+            assertTypeError(() -> view.getShort("id"), "device.Message", "id", "short", "java.lang.Integer");
+            assertTypeError(() -> view.getInt("shortValue"), "device.Message", "shortValue", "int", "java.lang.Short");
+            assertTypeError(() -> view.getLong("id"), "device.Message", "id", "long", "java.lang.Integer");
         }
         finally {
-            bounds.release();
+            source.release();
         }
 
-        ByteBuf unsigned = Unpooled.buffer(8).writeLong(1L << 32);
+        ByteBuf unsigned = Unpooled.buffer(Long.BYTES).writeLong(42L);
         try {
-            SchemaView unsignedView = UNSIGNED_CONTEXT.serializer("device.Unsigned").view(unsigned);
-            assertEquals((float) (1L << 32), unsignedView.getFloat("value"), 0.0F);
-            assertEquals((double) (1L << 32), unsignedView.getDouble("value"), 0.0D);
-            assertTypeError(() -> unsignedView.getInt("value"), "device.Unsigned", "value", "int", "java.math.BigInteger");
-            unsigned.setLong(0, Long.MAX_VALUE);
-            assertEquals(Long.MAX_VALUE, unsignedView.getLong("value"));
-            unsigned.setLong(0, Long.MIN_VALUE);
-            assertTypeError(() -> unsignedView.getLong("value"), "device.Unsigned", "value", "long", "java.math.BigInteger");
-
-            unsigned.setLong(0, -1L);
-            assertTypeError(() -> unsignedView.getFloat("value"), "device.Unsigned", "value", "float", "java.math.BigInteger");
-            assertTypeError(() -> unsignedView.getDouble("value"), "device.Unsigned", "value", "double", "java.math.BigInteger");
+            SchemaView view = UNSIGNED_CONTEXT.serializer("device.Unsigned").view(unsigned);
+            assertTypeError(() -> view.getByte("value"), "device.Unsigned", "value", "byte", "java.math.BigInteger");
+            assertTypeError(() -> view.getShort("value"), "device.Unsigned", "value", "short", "java.math.BigInteger");
+            assertTypeError(() -> view.getInt("value"), "device.Unsigned", "value", "int", "java.math.BigInteger");
+            assertTypeError(() -> view.getLong("value"), "device.Unsigned", "value", "long", "java.math.BigInteger");
+            assertEquals(BigInteger.valueOf(42), view.getBigInteger("value"));
+            assertTypeError(() -> view.getFloat("value"), "device.Unsigned", "value", "float", "java.math.BigInteger");
+            assertTypeError(() -> view.getDouble("value"), "device.Unsigned", "value", "double", "java.math.BigInteger");
         }
         finally {
             unsigned.release();
@@ -245,28 +229,43 @@ public class SchemaViewTest
     }
 
     @Test
-    public void integerToFloatingPointGettersDistinguishLongBounds()
+    public void bigIntegerGetterReadsTheFullUnsignedLongRange()
     {
-        SchemaSerializer serializer = CONTEXT.serializer("device.Message");
-        ByteBuf minimum = messageBuffer(false, 5, Long.MIN_VALUE);
-        ByteBuf maximum = messageBuffer(false, 5, Long.MAX_VALUE);
+        BigInteger maximum = BigInteger.ONE.shiftLeft(Long.SIZE).subtract(BigInteger.ONE);
+        ByteBuf source = Unpooled.buffer(Long.BYTES).writeLong(-1L);
+        ByteBuf signed = messageBuffer(false, 5, 50L);
         try {
-            SchemaView exact = serializer.view(minimum);
-            assertEquals((float) Long.MIN_VALUE, exact.getFloat("timestamp"), 0.0F);
-            assertEquals((double) Long.MIN_VALUE, exact.getDouble("timestamp"), 0.0D);
-
-            SchemaView rounded = serializer.view(maximum);
-            assertTypeError(() -> rounded.getFloat("timestamp"), "device.Message", "timestamp", "float", "java.lang.Long");
-            assertTypeError(() -> rounded.getDouble("timestamp"), "device.Message", "timestamp", "double", "java.lang.Long");
+            SchemaView view = UNSIGNED_CONTEXT.serializer("device.Unsigned").view(source);
+            assertEquals(maximum, view.getBigInteger("value"));
+            SchemaView signedView = CONTEXT.serializer("device.Message").view(signed);
+            assertTypeError(() -> signedView.getBigInteger("timestamp"),
+                            "device.Message", "timestamp", BigInteger.class.getTypeName(), "java.lang.Long");
         }
         finally {
-            minimum.release();
-            maximum.release();
+            source.release();
+            signed.release();
         }
     }
 
     @Test
-    public void integerToFloatingPointGettersRejectOverflow()
+    public void floatingPointGettersRejectIntegerFields()
+    {
+        SchemaSerializer serializer = CONTEXT.serializer("device.Message");
+        ByteBuf source = messageBuffer(false, 5, 50L);
+        try {
+            SchemaView view = serializer.view(source);
+            assertTypeError(() -> view.getFloat("id"), "device.Message", "id", "float", "java.lang.Integer");
+            assertTypeError(() -> view.getDouble("id"), "device.Message", "id", "double", "java.lang.Integer");
+            assertTypeError(() -> view.getFloat("timestamp"), "device.Message", "timestamp", "float", "java.lang.Long");
+            assertTypeError(() -> view.getDouble("timestamp"), "device.Message", "timestamp", "double", "java.lang.Long");
+        }
+        finally {
+            source.release();
+        }
+    }
+
+    @Test
+    public void floatingPointGettersRejectBigIntegerFromBasicExtension()
     {
         ByteBuf source = Unpooled.buffer(8).writeZero(8);
         try {
@@ -280,7 +279,7 @@ public class SchemaViewTest
     }
 
     @Test
-    public void integerToFloatingPointGettersRejectFractionalConversionFromBasicExtension()
+    public void floatingPointGettersRejectBigIntegerSubclassFromBasicExtension()
     {
         ByteBuf source = Unpooled.buffer(Long.BYTES).writeLong(1L);
         try {
@@ -318,7 +317,7 @@ public class SchemaViewTest
                                     .collect(Collectors.toSet());
 
         assertEquals(Set.of("byteLength", "getByte", "getShort", "getInt", "getLong", "getFloat",
-                            "getDouble", "getBoolean", "getString", "getBytes", "getList", "getMap"), methods);
+                            "getBigInteger", "getDouble", "getBoolean", "getString", "getBytes", "getList", "getMap"), methods);
     }
 
     private static ByteBuf messageBuffer(boolean direct, int id, long timestamp)

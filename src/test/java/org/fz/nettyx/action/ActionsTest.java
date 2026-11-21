@@ -100,6 +100,20 @@ public class ActionsTest {
     }
 
     @Test
+    public void stillClosesChannelWhenExceptionActionThrows() {
+        EmbeddedChannel channel = new EmbeddedChannel(new ChannelInboundHandlerAdapter());
+        ChannelHandlerContext ctx = channel.pipeline().firstContext();
+        IllegalStateException failure = new IllegalStateException("callback failure");
+        try {
+            assertSame(failure, assertThrows(IllegalStateException.class, () ->
+                    Actions.invokeActionAndClose((context, cause) -> { throw failure; }, ctx, new RuntimeException())));
+            assertFalse(channel.isOpen());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
     public void predefinedNoOpActionsCanBeInvoked() {
         EmbeddedChannel channel = new EmbeddedChannel();
         ChannelHandlerContext ctx = channel.pipeline().firstContext();

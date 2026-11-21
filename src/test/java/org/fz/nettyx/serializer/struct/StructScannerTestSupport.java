@@ -19,7 +19,7 @@ public final class StructScannerTestSupport {
     @SuppressWarnings("unchecked")
     public static <T> T invoke(String name, Class<?> parameterType, Object argument) {
         try {
-            Class<?> scanner = Class.forName(StructContext.class.getName() + "$StructScanner");
+            Class<?> scanner = StructScanner.class;
             Constructor<?> constructor = scanner.getDeclaredConstructor(String[].class);
             constructor.setAccessible(true);
             Object instance = constructor.newInstance((Object) new String[]{"package.that.does.not.exist"});

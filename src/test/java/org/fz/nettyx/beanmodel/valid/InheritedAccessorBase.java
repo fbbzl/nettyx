@@ -2,7 +2,7 @@ package org.fz.nettyx.beanmodel.valid;
 
 import lombok.Getter;
 import lombok.Setter;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Declares the integer field and accessors inherited by the struct fixture.
@@ -14,5 +14,5 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
 @Getter
 @Setter
 public class InheritedAccessorBase {
-    private cint inherited;
+    private CInt inherited;
 }

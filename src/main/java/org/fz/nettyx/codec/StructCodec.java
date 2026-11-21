@@ -9,6 +9,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.struct.StructSerializer;
 
 import java.lang.reflect.Type;
@@ -24,6 +25,7 @@ import java.util.List;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public abstract class StructCodec<S> extends ByteToMessageCodec<S>
 {
 
@@ -31,9 +33,9 @@ public abstract class StructCodec<S> extends ByteToMessageCodec<S>
 
     private static final boolean DEFAULT_SKIP_LEFT_BYTES = true;
 
-    private final Type type = TypeToken.of(this.getClass()).resolveType(StructCodec.class.getTypeParameters()[0]).getType();
+    Type type = TypeToken.of(this.getClass()).resolveType(StructCodec.class.getTypeParameters()[0]).getType();
 
-    private final boolean skipLeftBytes;
+    boolean skipLeftBytes;
 
     protected StructCodec()
     {

@@ -4,7 +4,6 @@ import cn.hutool.core.util.ArrayUtil;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import lombok.AccessLevel;
-import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.schema.parser.JsonSchemaParser;
 import org.fz.nettyx.serializer.schema.parser.XmlSchemaParser;
@@ -13,6 +12,7 @@ import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -34,13 +34,18 @@ import java.util.function.ToIntFunction;
  * @since 2026-08-16
  */
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
-@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class SchemaContext
 {
 
     Map<String, Schema>           schemaCache;
     Map<Schema, Integer>          fixedSchemaSizes;
     Map<String, SchemaSerializer> serializerCache = new ConcurrentHashMap<>();
+
+    private SchemaContext(Map<String, Schema> schemas)
+    {
+        this.schemaCache = schemas;
+        this.fixedSchemaSizes = calculateFixedSizes();
+    }
 
     /**
      * Loads XML, JSON, or YAML schema files. Locations may be classpath resources,
@@ -72,7 +77,7 @@ public class SchemaContext
         resolveReferences(schemas);
         checkCycles(schemas);
 
-        return new SchemaContext(schemas, calculateFixedSizes(schemas));
+        return new SchemaContext(schemas);
     }
 
     /**
@@ -138,7 +143,7 @@ public class SchemaContext
                     throw new StructDefinitionException(
                             "can not resolve struct reference [" + schemaRef + "], field [" + field.name() + "] of struct [" + schema.fqName() + "]");
 
-                field.resolvedSchemaRef(resolved);
+                field.setResolvedSchemaRef(resolved);
             }
         }
     }
@@ -149,29 +154,35 @@ public class SchemaContext
         for (String fqName : schemas.keySet()) visit(fqName, schemas, visited, new ArrayDeque<>());
     }
 
-    private static Map<Schema, Integer> calculateFixedSizes(Map<String, Schema> schemas)
+    private Map<Schema, Integer> calculateFixedSizes()
     {
-        Map<Schema, Integer> fixedSizes = new HashMap<>(schemas.size());
-        for (Schema schema : schemas.values()) precomputeFixedSize(schema, schemas, fixedSizes);
+        Map<Schema, Integer> fixedSizes = HashMap.newHashMap(schemaCache.size());
+        for (Schema schema : schemaCache.values()) precomputeFixedSize(schema, fixedSizes);
         return Map.copyOf(fixedSizes);
     }
 
-    private static int precomputeFixedSize(Schema schema, Map<String, Schema> schemas, Map<Schema, Integer> fixedSizes)
+    private int precomputeFixedSize(Schema schema, Map<Schema, Integer> fixedSizes)
     {
         Integer cached = fixedSizes.get(schema);
         if (cached != null) return cached;
 
-        int size = computeFixedSize(schema, name -> precomputeFixedSize(schemas.get(name), schemas, fixedSizes));
+        int size = computeFixedSize(schema, name -> precomputeFixedSize(schemaCache.get(name), fixedSizes));
         fixedSizes.put(schema, size);
         return size;
     }
 
-    private static int computeFixedSize(Schema schema, ToIntFunction<String> referencedSize)
+    private int computeFixedSize(Schema schema, ToIntFunction<String> referencedSize)
     {
         int size = 0;
-        for (Schema.SchemaField field : schema.fields()) {
+        for (int i = 0; i < schema.fields().size(); i++) {
+            Schema.SchemaField field = schema.fields().get(i);
             int fieldSize = computeFixedSize(field, referencedSize);
-            if (fieldSize < 0) return -1;
+            if (fieldSize < 0) {
+                if (i + 1 < schema.fields().size())
+                    throw new StructDefinitionException("variable-length field must be the last field: ["
+                                                        + schema.fqName() + "." + field.name() + "]");
+                return -1;
+            }
             try {
                 size = Math.addExact(size, fieldSize);
             }
@@ -182,7 +193,7 @@ public class SchemaContext
         return size;
     }
 
-    private static int computeFixedSize(Schema.SchemaField field, ToIntFunction<String> referencedSize)
+    private int computeFixedSize(Schema.SchemaField field, ToIntFunction<String> referencedSize)
     {
         return switch (field.kind()) {
             case BASIC -> BasicTypeResolver.sizeOf(field.basicType());
@@ -192,15 +203,19 @@ public class SchemaContext
         };
     }
 
-    private static int computeFixedArraySize(Schema.SchemaField field, ToIntFunction<String> referencedSize)
+    private int computeFixedArraySize(Schema.SchemaField field, ToIntFunction<String> referencedSize)
     {
-        if (field.flexible()) return -1;
+        // Loaded struct arrays have a resolved element whose size must still be validated.
+        if (field.flexible() && field.resolvedSchemaRef() == null) return -1;
 
         int elementSize = switch (field.elementKind()) {
             case BASIC -> BasicTypeResolver.sizeOf(field.basicType());
             case SCHEMA -> referencedSize.applyAsInt(field.resolvedSchemaRef());
         };
-        if (elementSize < 0) return -1;
+        if (elementSize < 0 && (field.flexible() || field.length() > 1))
+            throw new StructDefinitionException("array of variable-length structs must have at most one element: ["
+                                                + field.name() + "] of [" + field.resolvedSchemaRef() + "]");
+        if (field.flexible()) return -1;
         try {
             return Math.multiplyExact(elementSize, field.length());
         }
@@ -233,7 +248,7 @@ public class SchemaContext
         };
     }
 
-    private static InputStream openStream(String location) throws Exception
+    private static InputStream openStream(String location) throws FileNotFoundException
     {
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
 

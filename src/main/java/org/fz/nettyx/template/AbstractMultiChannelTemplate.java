@@ -7,7 +7,9 @@ import io.netty.channel.*;
 import io.netty.util.AttributeKey;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.experimental.FieldDefaults;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.listener.ActionChannelFutureListener;
 import org.fz.nettyx.util.ChannelState;
@@ -82,28 +84,30 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
 
     public void closeChannelGracefully(K key)
     {
-        if (gracefullyCloseable(getChannel(key))) {
-            this.getChannel(key).close();
+        Channel channel = getChannel(key);
+        if (gracefullyCloseable(channel)) {
+            channel.close();
         }
     }
 
     public void closeChannelGracefully(K key, ChannelPromise promise)
     {
-        if (gracefullyCloseable(getChannel(key))) {
-            this.getChannel(key).close(promise);
+        Channel channel = getChannel(key);
+        if (gracefullyCloseable(channel)) {
+            channel.close(promise);
         }
     }
 
     public ChannelPromise write(K channelKey, Object message)
     {
         Channel channel = channelStorage.get(channelKey);
-        return Template.send(this, channel, message, false, true, channelKey, log);
+        return send(channel, message, false, true, channelKey, log);
     }
 
     public ChannelPromise writeAndFlush(K channelKey, Object message)
     {
         Channel channel = channelStorage.get(channelKey);
-        return Template.send(this, channel, message, true, true, channelKey, log);
+        return send(channel, message, true, true, channelKey, log);
     }
 
     protected void clear()
@@ -147,13 +151,14 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
                 .group(getEventLoopGroup())
                 .channelFactory(() -> {
                     C chl = new ReflectiveChannelFactory<>(getChannelClass()).newChannel();
+                    boolean configured = false;
                     try {
                         doChannelConfig(key, (F) chl.config());
-                    } catch (RuntimeException | Error failure) {
-                        chl.unsafe().closeForcibly();
-                        throw failure;
+                        configured = true;
+                        return chl;
+                    } finally {
+                        if (!configured) chl.unsafe().closeForcibly();
                     }
-                    return chl;
                 })
                 .handler(channelInitializer());
     }
@@ -181,9 +186,10 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
      * @version 1.0
      * @since 2021 /4/29 10:19
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class ChannelStorage<K> {
 
-        private final Map<K, Channel> storage;
+        Map<K, Channel> storage;
 
         /**
          * Instantiates a new Channel storage.

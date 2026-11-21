@@ -4,8 +4,8 @@ import lombok.Getter;
 import lombok.Setter;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.codec.model.GenericPair;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 
@@ -54,14 +54,14 @@ public final class NestedGenericFixtures {
     public static class Hierarchy<X, Y> extends Middle<GenericBox<Y>, X> {}
 
     /**
-     * Binds the deepest hierarchy fixture to concrete {@code cchar} and {@code cint} types.
+     * Binds the deepest hierarchy fixture to concrete {@code CChar} and {@code CInt} types.
      *
      * @author fengbinbin
      * @version 1.0
      * @since 2026-11-11
      */
     @Struct(endian = Struct.Endian.BE)
-    public static class ConcreteHierarchy extends Hierarchy<cchar, cint> {}
+    public static class ConcreteHierarchy extends Hierarchy<CChar, CInt> {}
 
     /**
      * Declares a fixed array of two generic elements for inherited array tests.

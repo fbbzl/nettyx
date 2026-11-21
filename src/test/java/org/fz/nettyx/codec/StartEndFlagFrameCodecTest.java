@@ -38,6 +38,22 @@ public class StartEndFlagFrameCodecTest {
     }
 
     @Test
+    public void emptyOutboundPayloadProducesNoFrameBytes() {
+        EmbeddedChannel channel = new EmbeddedChannel(
+                new StartEndFlagFrameCodec(1024, false, new byte[]{START}, new byte[]{END}));
+        ByteBuf payload = Unpooled.buffer(1);
+
+        try {
+            assertTrue(channel.writeAndFlush(payload).isSuccess());
+            ByteBuf encoded = (ByteBuf) channel.outboundMessages().peek();
+            assertTrue(encoded == null || !encoded.isReadable());
+            assertEquals(0, payload.refCnt());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
     public void testDecode() {
         EmbeddedChannel channel = new EmbeddedChannel(
                 new StartEndFlagFrameCodec(1024, true, new byte[]{START}, new byte[]{END}));
@@ -81,7 +97,7 @@ public class StartEndFlagFrameCodecTest {
         EmbeddedChannel channel = new EmbeddedChannel(
                 new StartEndFlagFrameCodec(1024, true, new byte[]{flag}));
 
-        byte[] data = {flag, 'A', 'B', flag};
+        byte[] data = {flag, 'A', 'B', flag, flag};
         assertTrue(channel.writeInbound(Unpooled.wrappedBuffer(data)));
 
         ByteBuf decoded = channel.readInbound();
@@ -160,18 +176,37 @@ public class StartEndFlagFrameCodecTest {
     }
 
     @Test
-    public void testEmptyPayload() {
+    public void dropsEmptyPayloadInBothStripModes() {
+        for (boolean strip : new boolean[]{true, false}) {
+            EmbeddedChannel channel = new EmbeddedChannel(
+                    new StartEndFlagFrameCodec(1024, strip, new byte[]{START}, new byte[]{END}));
+            try {
+                assertFalse(channel.writeInbound(Unpooled.wrappedBuffer(new byte[]{START, END})));
+            } finally {
+                channel.finishAndReleaseAll();
+            }
+        }
+    }
+
+    @Test
+    public void ignoresStandaloneStartFlagAndEmitsPayloadFromNextRead() {
         EmbeddedChannel channel = new EmbeddedChannel(
                 new StartEndFlagFrameCodec(1024, true, new byte[]{START}, new byte[]{END}));
 
-        byte[] data = {START, END};
-        assertTrue(channel.writeInbound(Unpooled.wrappedBuffer(data)));
-
-        ByteBuf decoded = channel.readInbound();
-        assertNotNull(decoded);
-        assertEquals(0, decoded.readableBytes());
-        decoded.release();
-
-        assertFalse(channel.finish());
+        try {
+            assertFalse(channel.writeInbound(Unpooled.wrappedBuffer(new byte[]{START})));
+            assertTrue(channel.writeInbound(Unpooled.wrappedBuffer(new byte[]{'A', END})));
+            ByteBuf decoded = channel.readInbound();
+            assertNotNull(decoded);
+            try {
+                assertEquals(1, decoded.readableBytes());
+                assertEquals('A', decoded.readUnsignedByte());
+            } finally {
+                decoded.release();
+            }
+            assertNull(channel.readInbound());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
     }
 }

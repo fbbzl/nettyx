@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.missinggetter;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Omits the getter for a struct field to exercise accessor validation.
@@ -12,9 +12,9 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
  */
 @Struct(endian = Struct.Endian.BE)
 public class MissingGetterBean {
-    private cint value;
+    private CInt value;
 
-    public void setValue(cint value) {
+    public void setValue(CInt value) {
         this.value = value;
     }
 }

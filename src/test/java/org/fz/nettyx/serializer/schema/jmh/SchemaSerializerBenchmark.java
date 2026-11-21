@@ -20,8 +20,8 @@ import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.RunnerException;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.cpp.signed.cppint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppInt;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -122,8 +122,8 @@ public class SchemaSerializerBenchmark
     {
         cintSerializer = HOT_PATH_CONTEXT.serializer("benchmark.CIntMessage");
         cppintSerializer = HOT_PATH_CONTEXT.serializer("benchmark.CppIntMessage");
-        if (cintSerializer.getSchema().fields().get(0).basicType() != cint.class
-            || cppintSerializer.getSchema().fields().get(0).basicType() != cppint.class)
+        if (cintSerializer.getSchema().fields().get(0).basicType() != CInt.class
+            || cppintSerializer.getSchema().fields().get(0).basicType() != CppInt.class)
             throw new IllegalStateException("Basic benchmark schemas resolved to unexpected types");
 
         cintMessage = Map.of("value", BASIC_VALUE);

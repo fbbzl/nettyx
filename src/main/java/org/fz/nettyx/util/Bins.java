@@ -1,13 +1,13 @@
 package org.fz.nettyx.util;
 
 import lombok.AccessLevel;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 
 import java.util.Objects;
 
 /**
- * The type Bins.
+ * A mutable sequence of bits. Each bit must be either 0 or 1.
  *
  * @author fengbinbin
  * @version 1.0
@@ -15,12 +15,12 @@ import java.util.Objects;
  */
 
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class Bins {
 
     private static final byte[] digits = {0, 1};
 
-    @Getter
-    private final byte[] binaries;
+    byte[] binaries;
 
     public static Bins fromByte(int value)
     {
@@ -89,8 +89,8 @@ public class Bins {
     private static int toInt(byte[] bins)
     {
         int result = 0;
-        for (int i = 0; i < bins.length; i++) {
-            result = (result << 1) | bins[i];
+        for (byte bin : bins) {
+            result = (result << 1) | (bin & 0xff);
         }
         return result;
     }
@@ -98,8 +98,8 @@ public class Bins {
     private static long toLong(byte[] bins)
     {
         long result = 0;
-        for (int i = 0; i < bins.length; i++) {
-            result = (result << 1) | bins[i];
+        for (byte bin : bins) {
+            result = (result << 1) | (bin & 0xff);
         }
 
         return result;
@@ -108,12 +108,20 @@ public class Bins {
     @Override
     public String toString()
     {
-        return toString(this.getBinaries());
+        return toString(binaries);
+    }
+
+    /**
+     * Returns a copy of the bits in most-significant-first order.
+     */
+    public byte[] getBinaries()
+    {
+        return binaries.clone();
     }
 
     public int length()
     {
-        return getBinaries().length;
+        return binaries.length;
     }
 
     public byte get(int index)
@@ -156,13 +164,19 @@ public class Bins {
     public void set(int index, int value)
     {
         checkIndex(index);
-        binaries[binaries.length - 1 - index] = (byte) value;
+        binaries[binaries.length - 1 - index] = checkedBit(value);
     }
 
     public void set(int index, byte value)
     {
-        checkIndex(index);
-        binaries[binaries.length - 1 - index] = value;
+        set(index, (int) value);
+    }
+
+    private static byte checkedBit(int value)
+    {
+        if (value != 0 && value != 1)
+            throw new IllegalArgumentException("bit must be 0 or 1: " + value);
+        return (byte) value;
     }
 
     private void checkIndex(int index)
@@ -207,15 +221,19 @@ public class Bins {
     public void replace(int startIndex, int... bins)
     {
         checkRange(startIndex, bins.length);
-        for (int i = startIndex, j = startIndex + bins.length, k = 0; i < j; i++, k++) {
-            this.set(i, bins[k]);
-        }
+        byte[] replacement = new byte[bins.length];
+        int targetIndex = replacement.length;
+        for (int bin : bins) replacement[--targetIndex] = checkedBit(bin);
+        System.arraycopy(replacement, 0, binaries, binaries.length - startIndex - replacement.length, replacement.length);
     }
 
     public void replace(int startIndex, byte... bins)
     {
         checkRange(startIndex, bins.length);
-        for (int i = 0; i < bins.length; i++) set(startIndex + i, bins[i]);
+        byte[] replacement = new byte[bins.length];
+        int targetIndex = replacement.length;
+        for (byte bin : bins) replacement[--targetIndex] = checkedBit(bin);
+        System.arraycopy(replacement, 0, binaries, binaries.length - startIndex - replacement.length, replacement.length);
     }
 
     public void replace(int startIndex, Bins bins)
