@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.wrongsetter;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Uses a fluent setter to exercise validation of the setter return type.
@@ -12,13 +12,13 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
  */
 @Struct(endian = Struct.Endian.BE)
 public class WrongSetterBean {
-    private cint value;
+    private CInt value;
 
-    public cint getValue() {
+    public CInt getValue() {
         return value;
     }
 
-    public WrongSetterBean setValue(cint value) {
+    public WrongSetterBean setValue(CInt value) {
         this.value = value;
         return this;
     }

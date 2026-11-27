@@ -2,6 +2,8 @@ package org.fz.nettyx.channel.serial.rxtx;
 
 import gnu.io.CommPortIdentifier;
 import gnu.io.SerialPort;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.channel.serial.SerialCommChannel;
 
 import java.io.IOException;
@@ -16,15 +18,16 @@ import java.net.SocketAddress;
  * @version 1.0
  * @since 2024/3/4 19:29
  */
-
+@SuppressWarnings("java:S110")
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class RxtxChannel extends SerialCommChannel {
 
-    private final RxtxChannelConfig config;
+    final RxtxChannelConfig config;
     private       SerialPort        serialPort;
 
     public RxtxChannel()
     {
-        config = new RxtxChannelConfig.DefaultRxtxChannelConfig(this);
+        config = new DefaultRxtxChannelConfig(this);
     }
 
     @Override
@@ -45,9 +48,9 @@ public class RxtxChannel extends SerialCommChannel {
 
         serialPort.setSerialPortParams(
                 config().getOption(RxtxChannelOption.BAUD_RATE),
-                config().getOption(RxtxChannelOption.DATA_BITS).value(),
-                config().getOption(RxtxChannelOption.STOP_BITS).value(),
-                config().getOption(RxtxChannelOption.PARITY_BIT).value()
+                config().getOption(RxtxChannelOption.DATA_BITS).rxtxValue(),
+                config().getOption(RxtxChannelOption.STOP_BITS).rxtxValue(),
+                config().getOption(RxtxChannelOption.PARITY_BIT).rxtxValue()
                                       );
         serialPort.setDTR(config().getOption(RxtxChannelOption.DTR));
         serialPort.setRTS(config().getOption(RxtxChannelOption.RTS));
@@ -74,13 +77,6 @@ public class RxtxChannel extends SerialCommChannel {
         } finally {
             if (serialPort != null) {
                 serialPort.removeEventListener();
-                try {
-                    InputStream  in  = serialPort.getInputStream();
-                    OutputStream out = serialPort.getOutputStream();
-                    if (in  != null) in.close();
-                    if (out != null) out.close();
-                } catch (IOException ignored) {
-                }
                 serialPort.close();
                 serialPort = null;
             }

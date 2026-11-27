@@ -5,15 +5,15 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cdouble;
-import org.fz.nettyx.serializer.basic.c.signed.cfloat;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong8;
-import org.fz.nettyx.serializer.basic.c.signed.cshort;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cushort;
-import org.fz.nettyx.serializer.basic.cpp.cppbool;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CDouble;
+import org.fz.nettyx.serializer.basic.c.signed.CFloat;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong8;
+import org.fz.nettyx.serializer.basic.c.signed.CShort;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.basic.cpp.CppBool;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -91,7 +91,7 @@ public class SchemaSerializerCoverageTest
     {
         SchemaContext context = SchemaContext.load("configured/device.json", "configured/geo.yml");
         Schema.SchemaField field = Schema.SchemaField.schemaArray("empty", "Empty", null, true);
-        field.resolvedSchemaRef("device.Empty");
+        field.setResolvedSchemaRef("device.Empty");
         ByteBuf input = Unpooled.buffer().writeByte(1);
 
         try {
@@ -124,14 +124,14 @@ public class SchemaSerializerCoverageTest
         ByteBuf direct = Unpooled.directBuffer(4);
         try {
             direct.writeBytes(new byte[]{'o', 'k', 0, 0});
-            assertEquals("ok", SERIALIZER.readField(
+            assertEquals("ok\u0000\u0000", SERIALIZER.readField(
                     Schema.SchemaField.charField("text", 4, StandardCharsets.UTF_8), ByteOrder.BIG_ENDIAN, direct));
         }
         finally {
             direct.release();
         }
 
-        Schema.SchemaField shortArray = Schema.SchemaField.basicArray("values", cshort.class, 2, false);
+        Schema.SchemaField shortArray = Schema.SchemaField.basicArray("values", CShort.class, 2, false);
         ByteBuf            writing    = Unpooled.buffer();
         SERIALIZER.writeField(shortArray, new LinkedHashSet<>(List.of(1, 2)), ByteOrder.LITTLE_ENDIAN, writing);
         assertArrayEquals(new byte[]{1, 0, 2, 0}, readableBytes(writing));
@@ -165,7 +165,7 @@ public class SchemaSerializerCoverageTest
             }
         };
         ByteBuf writing = Unpooled.buffer();
-        SERIALIZER.writeField(Schema.SchemaField.basicArray("values", cshort.class, 2, false), iteratorOnly, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.basicArray("values", CShort.class, 2, false), iteratorOnly, ByteOrder.LITTLE_ENDIAN, writing);
         assertArrayEquals(new byte[]{5, 0, 6, 0}, readableBytes(writing));
     }
 
@@ -180,7 +180,7 @@ public class SchemaSerializerCoverageTest
                 throw new AssertionError("Sequential lists must be traversed with an iterator");
             }
         };
-        Schema.SchemaField field = Schema.SchemaField.basicArray("values", cshort.class, 3, false);
+        Schema.SchemaField field = Schema.SchemaField.basicArray("values", CShort.class, 3, false);
         ByteBuf writing = Unpooled.buffer();
         try {
             SERIALIZER.writeField(field, values, ByteOrder.LITTLE_ENDIAN, writing);
@@ -205,19 +205,19 @@ public class SchemaSerializerCoverageTest
     @Test
     public void basicReadersReportUnderflowAndFallbackTypesStillUseTheirConstructors()
     {
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cchar.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cuchar.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cshort.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cushort.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cint.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(clong8.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cfloat.class));
-        assertUnderflow(BasicTypeResolver.valueReaderFor(cdouble.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CChar.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CuChar.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CShort.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CuShort.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CInt.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CLong8.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CFloat.class));
+        assertUnderflow(BasicTypeResolver.valueReaderFor(CDouble.class));
 
-        assertEquals(Boolean.TRUE, BasicTypeResolver.valueBasic(cppbool.class, true).value());
-        assertEquals(1, BasicTypeResolver.sizeOf(cppbool.class));
+        assertEquals(Boolean.TRUE, BasicTypeResolver.valueBasic(CppBool.class, true).value());
+        assertEquals(1, BasicTypeResolver.sizeOf(CppBool.class));
         ByteBuf input = Unpooled.wrappedBuffer(new byte[]{1});
-        assertEquals(Boolean.TRUE, BasicTypeResolver.readBasic(cppbool.class, ByteOrder.BIG_ENDIAN, input).value());
+        assertEquals(Boolean.TRUE, BasicTypeResolver.readBasic(CppBool.class, ByteOrder.BIG_ENDIAN, input).value());
     }
 
     @Test
@@ -227,8 +227,8 @@ public class SchemaSerializerCoverageTest
                      () -> BasicTypeResolver.resolve("does_not_exist"));
 
         ByteBuf writing = Unpooled.buffer();
-        BasicTypeResolver.valueWriterFor(cint.class).write(writing, ByteOrder.BIG_ENDIAN, "42");
-        BasicTypeResolver.valueWriterFor(cshort.class).write(writing, ByteOrder.LITTLE_ENDIAN, "258");
+        BasicTypeResolver.valueWriterFor(CInt.class).write(writing, ByteOrder.BIG_ENDIAN, "42");
+        BasicTypeResolver.valueWriterFor(CShort.class).write(writing, ByteOrder.LITTLE_ENDIAN, "258");
         assertEquals(42, writing.readInt());
         assertEquals((short) 258, writing.readShortLE());
     }

@@ -6,7 +6,7 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.valid.AccessorBean;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.serializer.struct.StructContext;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -33,7 +33,7 @@ public class StructCodecTest {
     public void defaultCodecEncodesAndSkipsTrailingBytes() {
         TestAccessorCodec codec = new TestAccessorCodec();
         AccessorBean bean = new AccessorBean();
-        bean.setValue(new cint(0x01020304));
+        bean.setValue(new CInt(0x01020304));
         ByteBuf encoded = Unpooled.buffer();
 
         codec.encodeValue(bean, encoded);
@@ -67,16 +67,16 @@ public class StructCodecTest {
     @Test
     public void inheritedCodecUsesTheStructParameterRatherThanTheFirstSubclassParameter() {
         IntBoxCodec codec = new IntBoxCodec();
-        assertEquals(new TypeReference<GenericBox<cint>>() {}.getType(), codec.getType());
-        GenericBox<cint> box = new GenericBox<>();
-        box.setValue(new cint(0x01020304));
+        assertEquals(new TypeReference<GenericBox<CInt>>() {}.getType(), codec.getType());
+        GenericBox<CInt> box = new GenericBox<>();
+        box.setValue(new CInt(0x01020304));
         ByteBuf buffer = Unpooled.buffer();
         try {
             codec.encode(null, box, buffer);
             assertEquals(Integer.BYTES, buffer.readableBytes());
             List<Object> output = new ArrayList<>();
             codec.decode(null, buffer, output);
-            assertEquals(Integer.valueOf(0x01020304), ((GenericBox<cint>) output.get(0)).getValue().value());
+            assertEquals(Integer.valueOf(0x01020304), ((GenericBox<CInt>) output.get(0)).getValue().value());
             assertEquals(0, buffer.readableBytes());
         }
         finally {
@@ -100,7 +100,7 @@ public class StructCodecTest {
      * @version 1.0
      * @since 2026-11-11
      */
-    private static final class IntBoxCodec extends ReorderedCodec<String, GenericBox<cint>> {}
+    private static final class IntBoxCodec extends ReorderedCodec<String, GenericBox<CInt>> {}
 
     /**
      * Exposes encoding and decoding of {@code AccessorBean} for direct buffer assertions.

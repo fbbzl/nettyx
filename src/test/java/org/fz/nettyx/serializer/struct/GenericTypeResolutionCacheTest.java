@@ -8,9 +8,9 @@ import org.fz.nettyx.codec.model.Wife;
 import org.fz.nettyx.codec.model.Son;
 import org.fz.nettyx.codec.model.Bill;
 import org.fz.nettyx.codec.model.GirlFriend;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
 import org.fz.nettyx.serializer.struct.annotation.ToArray.ToArrayHandler;
 import org.junit.Test;
 
@@ -32,8 +32,8 @@ public class GenericTypeResolutionCacheTest {
 
     @Test
     public void reusesEquivalentResolutionAndSeparatesRoots() throws Exception {
-        Type firstRoot = new TypeReference<GenericBox<GenericPair<String, cint>>>() {}.getType();
-        Type secondRoot = new TypeReference<GenericBox<GenericPair<cint, String>>>() {}.getType();
+        Type firstRoot = new TypeReference<GenericBox<GenericPair<String, CInt>>>() {}.getType();
+        Type secondRoot = new TypeReference<GenericBox<GenericPair<CInt, String>>>() {}.getType();
         Type fieldType = GenericBox.class.getDeclaredField("value").getGenericType();
 
         Type first = StructContext.resolveType(firstRoot, fieldType);
@@ -42,8 +42,8 @@ public class GenericTypeResolutionCacheTest {
 
         assertSame(first, repeated);
         assertNotSame(first, second);
-        assertEquals(new TypeReference<GenericPair<String, cint>>() {}.getType(), first);
-        assertEquals(new TypeReference<GenericPair<cint, String>>() {}.getType(), second);
+        assertEquals(new TypeReference<GenericPair<String, CInt>>() {}.getType(), first);
+        assertEquals(new TypeReference<GenericPair<CInt, String>>() {}.getType(), second);
     }
 
     @Test
@@ -55,7 +55,7 @@ public class GenericTypeResolutionCacheTest {
 
     @Test
     public void reusesNestedArrayComponentResolution() throws Exception {
-        Type root = new TypeReference<User<clong4, Wife<culong8, Son<clong4, Bill>>, GirlFriend>>() {}.getType();
+        Type root = new TypeReference<User<CLong4, Wife<CuLong8, Son<CLong4, Bill>>, GirlFriend>>() {}.getType();
         Type fieldType = User.class.getDeclaredField("bs2d").getGenericType();
         Type componentType = ToArrayHandler.getComponentType(root, fieldType);
 

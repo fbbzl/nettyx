@@ -8,6 +8,8 @@ import io.netty.channel.CombinedChannelDuplexHandler;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.MessageToByteEncoder;
 import io.netty.util.ReferenceCountUtil;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.codec.EscapeCodec.EscapeDecoder;
 import org.fz.nettyx.codec.EscapeCodec.EscapeEncoder;
@@ -16,8 +18,6 @@ import org.fz.nettyx.util.HexKit;
 import java.util.*;
 import java.util.Map.Entry;
 
-import static cn.hutool.core.collection.CollUtil.intersection;
-import static cn.hutool.core.util.ArrayUtil.isEmpty;
 import static io.netty.buffer.ByteBufUtil.getBytes;
 
 /**
@@ -48,9 +48,10 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
      * @since 2022-01-29
      */
     @SuppressWarnings("all")
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class EscapeDecoder extends ByteToMessageDecoder {
 
-        private final EscapeMap map;
+        EscapeMap map;
 
         public EscapeDecoder(EscapeMap map)
         {
@@ -64,7 +65,8 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         {
             ByteBuf decode = null;
             try {
-                decode = doEscape(in, map.biMap);
+                if (map.isEmpty()) decode = in.readRetainedSlice(in.readableBytes());
+                else              decode = doEscape(in, map.biMap);
                 out.add(decode);
             } catch (Exception e) {
                 ReferenceCountUtil.release(decode);
@@ -81,9 +83,10 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
      * @since 2022-01-29
      */
     @SuppressWarnings("all")
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class EscapeEncoder extends MessageToByteEncoder<ByteBuf> {
 
-        private final EscapeMap map;
+        EscapeMap map;
 
         public EscapeEncoder(EscapeMap map) {
             this.map = map.snapshot();
@@ -97,6 +100,11 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
                 ByteBuf               msg,
                 ByteBuf               out)
         {
+            if (map.isEmpty()) {
+                out.writeBytes(msg);
+                return;
+            }
+
             ByteBuf encoded = doEscape(msg, map.biMap);
             try {
                 out.writeBytes(encoded);
@@ -123,8 +131,6 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
 
     static ByteBuf doEscape(ByteBuf msgBuf, Map<byte[], byte[]> map)
     {
-        if (isEmpty(map)) return msgBuf.retain();
-
         final ByteBuf escaped = msgBuf.alloc().buffer();
         try {
             while (msgBuf.readableBytes() > 0) {
@@ -180,25 +186,34 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
     }
 
     /**
-     * key is the real buf, and the value is the replacement buf
+     * Maps original bytes to escaped bytes. An original sequence must not
+     * contain another original sequence or any escaped sequence.
      *
      * @author fengbinbin
      * @version 1.0
      * @since 2022-01-29
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class EscapeMap {
-        private final BiMap<byte[], byte[]> biMap;
+        BiMap<byte[], byte[]> biMap;
+        boolean inverse;
 
         public EscapeMap() {
             this.biMap = new BiMap<>(new HashMap<>());
+            this.inverse = false;
         }
 
         public EscapeMap(Map<byte[], byte[]> map) {
+            this(map, false);
+        }
+
+        private EscapeMap(Map<byte[], byte[]> map, boolean inverse) {
             Map<byte[], byte[]> copy = new LinkedHashMap<>();
             map.forEach((real, replacement) -> copy.put(real == null ? null : real.clone(),
                                                         replacement == null ? null : replacement.clone()));
             this.biMap = new BiMap<>(copy);
-            EscapeMapValidator.validate(biMap);
+            this.inverse = inverse;
+            EscapeMapValidator.validate(biMap, inverse);
         }
 
         public int size() {
@@ -226,7 +241,7 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
             }
             if (existingKey != null) candidate.remove(existingKey);
             candidate.put(realCopy, replacementCopy);
-            new EscapeMap(candidate);
+            EscapeMapValidator.validate(candidate, inverse);
 
             if (existingKey != null) biMap.remove(existingKey);
             biMap.put(realCopy, replacementCopy);
@@ -238,8 +253,8 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         }
 
         public void putBuf(ByteBuf real, ByteBuf replacement) {
-            byte[] realBytes        = new byte[real.readableBytes()],
-                   replacementBytes = new byte[replacement.readableBytes()];
+            byte[] realBytes        = new byte[real.readableBytes()];
+            byte[] replacementBytes = new byte[replacement.readableBytes()];
 
             real.readBytes(realBytes);
             replacement.readBytes(replacementBytes);
@@ -248,14 +263,11 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         }
 
         private EscapeMap snapshot() {
-            Map<byte[], byte[]> copy = new LinkedHashMap<>();
-            biMap.forEach((real, replacement) -> copy.put(real == null ? null : real.clone(),
-                                                         replacement == null ? null : replacement.clone()));
-            return new EscapeMap(copy);
+            return new EscapeMap(biMap, inverse);
         }
 
         public EscapeMap getInverse() {
-            return new EscapeMap(biMap.getInverse());
+            return new EscapeMap(biMap.getInverse(), !inverse);
         }
 
     }
@@ -271,23 +283,24 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
     {
         private EscapeMapValidator() { }
 
-        private static void validate(Map<byte[], byte[]> map)
+        private static void validate(Map<byte[], byte[]> map, boolean inverse)
         {
-            for (Entry<byte[], byte[]> entry : map.entrySet()) {
-                byte[] real = entry.getKey(), replacement = entry.getValue();
+            List<byte[]> reals = new ArrayList<>(map.size());
+            List<byte[]> replacements = new ArrayList<>(map.size());
+            // Apply containment rules to the original encoding direction.
+            map.forEach((key, value) -> {
+                byte[] real = inverse ? value : key;
+                byte[] replacement = inverse ? key : value;
                 Throws.ifTrue(PrimitiveArrayUtil.isEmpty(real) || PrimitiveArrayUtil.isEmpty(replacement),
                               () -> "reals or replacements contains invalid buf, please check");
-            }
-
-            List<byte[]> reals = new ArrayList<>(map.keySet());
-            List<byte[]> replacements = new ArrayList<>(map.values());
-            Collection<byte[]> intersection = intersection(reals, replacements);
-            Throws.ifNotEmpty(intersection, () -> "do not let the reals intersect with the replacements, please check");
+                reals.add(real);
+                replacements.add(replacement);
+            });
 
             for (byte[] real : reals) {
                 for (byte[] replacement : replacements) {
-                    Throws.ifTrue(equalsContent(replacement, real),
-                                  () -> "do not let the replacements: " + Arrays.toString(replacement) + " same as the reals: " + Arrays.toString(real));
+                    Throws.ifTrue(contains(real, replacement),
+                                  () -> "original buffer " + Arrays.toString(real) + " must not contain replacement buffer " + Arrays.toString(replacement));
                 }
             }
 
@@ -295,8 +308,9 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
                 byte[] real = reals.get(i);
                 byte[] replacement = replacements.get(i);
                 for (int j = i + 1; j < replacements.size(); j++) {
-                    Throws.ifTrue(equalsContent(real, reals.get(j)),
-                                  () -> "real buffers must be unique: " + Arrays.toString(real));
+                    byte[] otherReal = reals.get(j);
+                    Throws.ifTrue(contains(real, otherReal) || contains(otherReal, real),
+                                  () -> "original buffers must not contain one another: " + Arrays.toString(real) + " and " + Arrays.toString(otherReal));
                     byte[] other = replacements.get(j);
                     Throws.ifTrue(equalsContent(replacement, other),
                                   () -> "replacement buffers must be unique: " + Arrays.toString(replacement));
@@ -304,6 +318,14 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
                                   () -> "replacement buffers must not overlap by prefix: " + Arrays.toString(replacement) + " and " + Arrays.toString(other));
                 }
             }
+        }
+
+        private static boolean contains(byte[] value, byte[] part)
+        {
+            for (int offset = 0; offset <= value.length - part.length; offset++) {
+                if (Arrays.equals(value, offset, offset + part.length, part, 0, part.length)) return true;
+            }
+            return false;
         }
 
         private static boolean isPrefix(byte[] prefix, byte[] value)

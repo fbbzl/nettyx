@@ -1,5 +1,6 @@
 package org.fz.nettyx.channel.serial;
 
+import com.fazecast.jSerialComm.SerialPort;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.DefaultMessageSizeEstimator;
@@ -51,6 +52,16 @@ public class SerialChannelConfigTest {
                                     JscChannelOption.RTS, JscChannelOption.STOP_BITS,
                                     JscChannelOption.DATA_BITS, JscChannelOption.PARITY_BIT,
                                     JscChannelOption.READ_TIMEOUT);
+    }
+
+    @Test
+    public void serialStopBitsMatchEachDriver() {
+        assertEquals(SerialPort.ONE_STOP_BIT, SerialStopBits.STOP_BITS_1.jscValue());
+        assertEquals(SerialPort.ONE_POINT_FIVE_STOP_BITS, SerialStopBits.STOP_BITS_1_5.jscValue());
+        assertEquals(SerialPort.TWO_STOP_BITS, SerialStopBits.STOP_BITS_2.jscValue());
+        assertEquals(gnu.io.SerialPort.STOPBITS_1, SerialStopBits.STOP_BITS_1.rxtxValue());
+        assertEquals(gnu.io.SerialPort.STOPBITS_1_5, SerialStopBits.STOP_BITS_1_5.rxtxValue());
+        assertEquals(gnu.io.SerialPort.STOPBITS_2, SerialStopBits.STOP_BITS_2.rxtxValue());
     }
 
     @Test
@@ -106,18 +117,24 @@ public class SerialChannelConfigTest {
     @Test
     public void serialEnumsMapValuesAndRejectUnknownValues() {
         for (SerialDataBits value : SerialDataBits.values()) {
-            assertSame(value, SerialDataBits.valueOf(value.value()));
+            assertSame(value, SerialDataBits.valueOfRxtx(value.rxtxValue()));
+            assertSame(value, SerialDataBits.valueOfJsc(value.jscValue()));
         }
         for (SerialParityBit value : SerialParityBit.values()) {
-            assertSame(value, SerialParityBit.valueOf(value.value()));
+            assertSame(value, SerialParityBit.valueOfRxtx(value.rxtxValue()));
+            assertSame(value, SerialParityBit.valueOfJsc(value.jscValue()));
         }
         for (SerialStopBits value : SerialStopBits.values()) {
-            assertSame(value, SerialStopBits.valueOf(value.value()));
+            assertSame(value, SerialStopBits.valueOfRxtx(value.rxtxValue()));
+            assertSame(value, SerialStopBits.valueOfJsc(value.jscValue()));
         }
 
-        assertThrows(UnknownConfigException.class, () -> SerialDataBits.valueOf(9));
-        assertThrows(UnknownConfigException.class, () -> SerialParityBit.valueOf(5));
-        assertThrows(UnknownConfigException.class, () -> SerialStopBits.valueOf(0));
+        assertThrows(UnknownConfigException.class, () -> SerialDataBits.valueOfRxtx(9));
+        assertThrows(UnknownConfigException.class, () -> SerialDataBits.valueOfJsc(9));
+        assertThrows(UnknownConfigException.class, () -> SerialParityBit.valueOfRxtx(5));
+        assertThrows(UnknownConfigException.class, () -> SerialParityBit.valueOfJsc(5));
+        assertThrows(UnknownConfigException.class, () -> SerialStopBits.valueOfRxtx(0));
+        assertThrows(UnknownConfigException.class, () -> SerialStopBits.valueOfJsc(0));
     }
 
     private static void assertCommonConfiguration(SerialChannelConfig config) {

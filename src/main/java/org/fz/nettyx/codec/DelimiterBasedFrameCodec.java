@@ -2,11 +2,15 @@ package org.fz.nettyx.codec;
 
 
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.CombinedChannelDuplexHandler;
 import io.netty.handler.codec.DelimiterBasedFrameDecoder;
 import io.netty.handler.codec.MessageToByteEncoder;
 import io.netty.util.ReferenceCountUtil;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.codec.DelimiterBasedFrameCodec.DelimiterBasedFrameEncoder;
 
 /**
@@ -26,17 +30,20 @@ public class DelimiterBasedFrameCodec extends CombinedChannelDuplexHandler<Delim
 
     public DelimiterBasedFrameCodec(int maxFrameLength, ByteBuf delimiter)
     {
-        this(new DelimiterBasedFrameDecoder(maxFrameLength, delimiter), new DelimiterBasedFrameEncoder(delimiter));
+        this(maxFrameLength, true, true, delimiter);
     }
 
     public DelimiterBasedFrameCodec(int maxFrameLength, boolean stripDelimiter, ByteBuf delimiter)
     {
-        this(new DelimiterBasedFrameDecoder(maxFrameLength, stripDelimiter, true, delimiter), new DelimiterBasedFrameEncoder(delimiter));
+        this(maxFrameLength, stripDelimiter, true, delimiter);
     }
 
     public DelimiterBasedFrameCodec(int maxFrameLength, boolean stripDelimiter, boolean failFast, ByteBuf delimiter)
     {
-        this(new DelimiterBasedFrameDecoder(maxFrameLength, stripDelimiter, failFast, delimiter.slice(delimiter.readerIndex(), delimiter.readableBytes())), new DelimiterBasedFrameEncoder(delimiter));
+        // Netty's decoder only slices the delimiter, but either handler can be removed independently.
+        ByteBuf delimiterCopy = Unpooled.unreleasableBuffer(Unpooled.wrappedBuffer(ByteBufUtil.getBytes(delimiter)));
+        init(new DelimiterBasedFrameDecoder(maxFrameLength, stripDelimiter, failFast, delimiterCopy),
+             new DelimiterBasedFrameEncoder(delimiterCopy));
     }
 
     /**
@@ -46,9 +53,10 @@ public class DelimiterBasedFrameCodec extends CombinedChannelDuplexHandler<Delim
      * @version 1.0
      * @since 2021-12-22
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class DelimiterBasedFrameEncoder extends MessageToByteEncoder<ByteBuf> {
 
-        private final ByteBuf delimiter;
+        ByteBuf delimiter;
 
         public DelimiterBasedFrameEncoder(ByteBuf delimiter)
         {

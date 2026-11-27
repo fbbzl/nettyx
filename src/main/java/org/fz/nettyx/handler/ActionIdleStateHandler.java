@@ -5,9 +5,11 @@ import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.action.ChannelHandlerContextAction;
 import org.fz.nettyx.event.ChannelEvents;
 
@@ -24,12 +26,16 @@ import static org.fz.nettyx.action.Actions.invokeAction;
  */
 @Getter
 @Setter
+@FieldDefaults(level = AccessLevel.PRIVATE)
 @Accessors(fluent = true, chain = true)
 public class ActionIdleStateHandler extends IdleStateHandler {
 
-    private static final InternalLogger              log = InternalLoggerFactory.getInstance(ActionIdleStateHandler.class);
-    private              ChannelHandlerContextAction readIdleAction, writeIdleAction, allIdleAction;
-    private final boolean fireNext;
+    private static final InternalLogger log = InternalLoggerFactory.getInstance(ActionIdleStateHandler.class);
+
+    ChannelHandlerContextAction readIdleAction;
+    ChannelHandlerContextAction writeIdleAction;
+    ChannelHandlerContextAction allIdleAction;
+    final boolean fireNext;
 
     /**
      * Gets reader idle seconds.

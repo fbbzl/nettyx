@@ -8,20 +8,17 @@ import org.fz.nettyx.beanmodel.support.ConcreteStructHolder;
 import org.fz.nettyx.beanmodel.valid.AccessorBean;
 import org.fz.nettyx.beanmodel.valid.BasicArrayBean;
 import org.fz.nettyx.beanmodel.valid.FlexibleBasicArrayBean;
-import org.fz.nettyx.serializer.struct.StructFieldHandler;
+import org.fz.nettyx.serializer.struct.StructFieldAccessor;
 import org.fz.nettyx.serializer.struct.StructSerializer;
 import org.fz.nettyx.serializer.struct.StructContext;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.io.InputStream;
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 
 import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
 import static org.junit.Assert.*;
@@ -41,9 +38,8 @@ public class StructFieldAccessorCoverageTest {
     }
 
     @Test
-    public void fieldAccessorIsNestedInStructAccessor() {
-        assertTrue(Arrays.stream(StructAccessor.class.getDeclaredClasses())
-                         .anyMatch(type -> type.getSimpleName().equals("FieldAccessor")));
+    public void fieldAccessorIsTopLevel() {
+        assertNull(StructFieldAccessor.class.getEnclosingClass());
         assertThrows(ClassNotFoundException.class,
                      () -> Class.forName("org.fz.nettyx.serializer.struct.accessor.StructAccessorSupport"));
     }
@@ -56,13 +52,13 @@ public class StructFieldAccessorCoverageTest {
         ByteBuf basicInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 42});
         ByteBuf basicOutput = Unpooled.buffer();
         try {
-            Object basic = StructAccessor.FieldAccessor.readField(basicSerializer, AccessorBean.class, basicBean,
-                                                            AccessorBean.class, basicField, basicField.handler(), basicInput);
-            assertEquals(Integer.valueOf(42), ((cint) basic).value());
-            StructAccessor.FieldAccessor.writeField(basicSerializer, AccessorBean.class, basicBean, AccessorBean.class,
-                                               basicField, basicField.handler(), basic, basicOutput);
-            StructAccessor.FieldAccessor.writeField(basicSerializer, AccessorBean.class, basicBean, AccessorBean.class,
-                                               basicField, basicField.handler(), null, basicOutput);
+            Object basic = StructFieldAccessor.readField(basicSerializer, AccessorBean.class, basicBean,
+                                                        AccessorBean.class, basicField, basicInput);
+            assertEquals(Integer.valueOf(42), ((CInt) basic).value());
+            StructFieldAccessor.writeField(basicSerializer, AccessorBean.class, basicBean, AccessorBean.class,
+                                           basicField, basic, basicOutput);
+            StructFieldAccessor.writeField(basicSerializer, AccessorBean.class, basicBean, AccessorBean.class,
+                                           basicField, null, basicOutput);
             assertEquals(8, basicOutput.readableBytes());
         }
         finally {
@@ -76,72 +72,19 @@ public class StructFieldAccessorCoverageTest {
         ByteBuf structInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 7});
         ByteBuf structOutput = Unpooled.buffer();
         try {
-            BigEndianLeaf leaf = (BigEndianLeaf) StructAccessor.FieldAccessor.readField(
+            BigEndianLeaf leaf = (BigEndianLeaf) StructFieldAccessor.readField(
                     structSerializer, ConcreteStructHolder.class, holder, ConcreteStructHolder.class,
-                    structField, structField.handler(), structInput);
+                    structField, structInput);
             assertEquals(Integer.valueOf(7), leaf.getValue().value());
-            StructAccessor.FieldAccessor.writeField(structSerializer, ConcreteStructHolder.class, holder,
-                                               ConcreteStructHolder.class, structField, structField.handler(),
-                                               leaf, structOutput);
-            StructAccessor.FieldAccessor.writeField(structSerializer, ConcreteStructHolder.class, holder,
-                                               ConcreteStructHolder.class, structField, structField.handler(),
-                                               null, structOutput);
+            StructFieldAccessor.writeField(structSerializer, ConcreteStructHolder.class, holder,
+                                           ConcreteStructHolder.class, structField, leaf, structOutput);
+            StructFieldAccessor.writeField(structSerializer, ConcreteStructHolder.class, holder,
+                                           ConcreteStructHolder.class, structField, null, structOutput);
             assertEquals(8, structOutput.readableBytes());
         }
         finally {
             structInput.release();
             structOutput.release();
-        }
-    }
-
-    @Test
-    public void fieldAccessorDelegatesNonArrayFieldsToHandler() {
-        StructField field = field(AccessorBean.class, "value");
-        StructSerializer serializer = new StructSerializer(AccessorBean.class);
-        Object expected = new Object();
-        Object[] written = new Object[1];
-        StructFieldHandler<Annotation> handler = new StructFieldHandler<>() {
-            @Override
-            public Object doRead(
-                    StructSerializer serializer,
-                    Type root,
-                    Object earlyStruct,
-                    StructField field,
-                    Type fieldType,
-                    ByteBuf reading,
-                    Annotation annotation) {
-                return expected;
-            }
-
-            @Override
-            public void doWrite(
-                    StructSerializer serializer,
-                    Type root,
-                    Object struct,
-                    StructField field,
-                    Type fieldType,
-                    Object fieldVal,
-                    ByteBuf writing,
-                    Annotation annotation) {
-                written[0] = fieldVal;
-            }
-        };
-
-        ByteBuf input = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 1});
-        ByteBuf output = Unpooled.buffer();
-        try {
-            assertSame(expected, StructAccessor.FieldAccessor.readField(
-                    serializer, AccessorBean.class, new AccessorBean(), AccessorBean.class,
-                    field, handler, input));
-            StructAccessor.FieldAccessor.writeField(
-                    serializer, AccessorBean.class, new AccessorBean(), AccessorBean.class,
-                    field, handler, expected, output);
-            assertSame(expected, written[0]);
-            assertEquals(0, output.readableBytes());
-        }
-        finally {
-            input.release();
-            output.release();
         }
     }
 
@@ -164,20 +107,18 @@ public class StructFieldAccessorCoverageTest {
         ByteBuf flexibleInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 3});
         ByteBuf output = Unpooled.buffer();
         try {
-            BigEndianLeaf[] fixedValues = (BigEndianLeaf[]) StructAccessor.FieldAccessor.readField(
+            BigEndianLeaf[] fixedValues = (BigEndianLeaf[]) StructFieldAccessor.readField(
                     serializer, ConcreteStructArrayBean.class, bean, ConcreteStructArrayBean.class,
-                    fixed, fixed.handler(), fixedInput);
-            BigEndianLeaf[] flexibleValues = (BigEndianLeaf[]) StructAccessor.FieldAccessor.readField(
+                    fixed, fixedInput);
+            BigEndianLeaf[] flexibleValues = (BigEndianLeaf[]) StructFieldAccessor.readField(
                     serializer, ConcreteStructArrayBean.class, bean, ConcreteStructArrayBean.class,
-                    flexible, flexible.handler(), flexibleInput);
+                    flexible, flexibleInput);
             assertEquals(2, fixedValues.length);
             assertEquals(1, flexibleValues.length);
-            StructAccessor.FieldAccessor.writeField(serializer, ConcreteStructArrayBean.class, bean,
-                                               ConcreteStructArrayBean.class, fixed, fixed.handler(),
-                                               fixedValues, output);
-            StructAccessor.FieldAccessor.writeField(serializer, ConcreteStructArrayBean.class, bean,
-                                               ConcreteStructArrayBean.class, flexible, flexible.handler(),
-                                               flexibleValues, output);
+            StructFieldAccessor.writeField(serializer, ConcreteStructArrayBean.class, bean,
+                                           ConcreteStructArrayBean.class, fixed, fixedValues, output);
+            StructFieldAccessor.writeField(serializer, ConcreteStructArrayBean.class, bean,
+                                           ConcreteStructArrayBean.class, flexible, flexibleValues, output);
             assertEquals(12, output.readableBytes());
         }
         finally {
@@ -189,8 +130,8 @@ public class StructFieldAccessorCoverageTest {
 
     @Test
     public void fieldAccessorDoesNotUseMethodHandles() throws Exception {
-        String resource = StructAccessor.class.getSimpleName() + "$" + StructAccessor.FieldAccessor.class.getSimpleName() + ".class";
-        try (InputStream input = StructAccessor.class.getResourceAsStream(resource)) {
+        String resource = StructFieldAccessor.class.getSimpleName() + ".class";
+        try (InputStream input = StructFieldAccessor.class.getResourceAsStream(resource)) {
             assertNotNull(input);
             String classFile = new String(input.readAllBytes(), StandardCharsets.ISO_8859_1);
             assertFalse(classFile.contains("java/lang/invoke/MethodHandle"));
@@ -210,10 +151,8 @@ public class StructFieldAccessorCoverageTest {
         ByteBuf input = Unpooled.wrappedBuffer(bytes);
         ByteBuf output = Unpooled.buffer();
         try {
-            Object values = StructAccessor.FieldAccessor.readField(serializer, beanType, bean, beanType,
-                                                             field, field.handler(), input);
-            StructAccessor.FieldAccessor.writeField(serializer, beanType, bean, beanType,
-                                               field, field.handler(), values, output);
+            Object values = StructFieldAccessor.readField(serializer, beanType, bean, beanType, field, input);
+            StructFieldAccessor.writeField(serializer, beanType, bean, beanType, field, values, output);
             byte[] actual = new byte[output.readableBytes()];
             output.readBytes(actual);
             assertArrayEquals(bytes, actual);

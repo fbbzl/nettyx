@@ -4,12 +4,12 @@ import io.netty.handler.ssl.SslContext;
 import org.fz.nettyx.ssl.OpenSslContextFactory.OpenSslConfig;
 import org.junit.Test;
 
-import javax.net.ssl.SSLException;
 import java.nio.file.Path;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Verifies TLS context factory overload selection and the OpenSSL configuration accessors.
@@ -21,17 +21,18 @@ import static org.junit.Assert.assertEquals;
 public class OpenSslContextFactoryTest {
 
     @Test
-    public void encryptedPrivateKeyUsesPasswordOverloads() throws Exception
+    public void encryptedPrivateKeyUsesPasswordVerbatim() throws Exception
     {
         OpenSslConfig config = config();
-        config.setKeyPass("secret");
+        String password = " secret ";
+        config.setKeyPass(password);
         TrackingFactory factory = new TrackingFactory(config);
 
         factory.getServerSslContext();
         factory.getClientSslContext();
 
-        assertTrue(factory.serverPasswordOverload);
-        assertTrue(factory.clientPasswordOverload);
+        assertEquals(password, factory.serverPassword);
+        assertEquals(password, factory.clientPassword);
     }
 
     @Test
@@ -47,7 +48,7 @@ public class OpenSslContextFactoryTest {
     }
 
     @Test
-    public void emptyAndWhitespacePasswordsKeepTheirDistinctMeaning() throws Exception
+    public void emptyPasswordIsAbsentAndWhitespacePasswordIsRejected() throws Exception
     {
         OpenSslConfig config = config();
         TrackingFactory factory = new TrackingFactory(config);
@@ -58,11 +59,9 @@ public class OpenSslContextFactoryTest {
         assertFalse(factory.serverPasswordOverload);
         assertFalse(factory.clientPasswordOverload);
 
-        config.setKeyPass(" ");
-        factory.getServerSslContext();
-        factory.getClientSslContext();
-        assertTrue(factory.serverPasswordOverload);
-        assertTrue(factory.clientPasswordOverload);
+        config.setKeyPass(" \t");
+        assertThrows(IllegalArgumentException.class, factory::getServerSslContext);
+        assertThrows(IllegalArgumentException.class, factory::getClientSslContext);
     }
 
     @Test
@@ -100,6 +99,8 @@ public class OpenSslContextFactoryTest {
     private static final class TrackingFactory extends OpenSslContextFactory {
         private boolean serverPasswordOverload;
         private boolean clientPasswordOverload;
+        private String serverPassword;
+        private String clientPassword;
 
         private TrackingFactory(OpenSslConfig config)
         {
@@ -117,6 +118,7 @@ public class OpenSslContextFactoryTest {
         protected SslContext getServerSslContext(Path cert, Path key, String keyPass, Path root)
         {
             serverPasswordOverload = true;
+            serverPassword = keyPass;
             return null;
         }
 
@@ -128,9 +130,10 @@ public class OpenSslContextFactoryTest {
         }
 
         @Override
-        protected SslContext getClientSslContext(Path cert, Path key, String keyPass, Path root) throws SSLException
+        protected SslContext getClientSslContext(Path cert, Path key, String keyPass, Path root)
         {
             clientPasswordOverload = true;
+            clientPassword = keyPass;
             return null;
         }
     }

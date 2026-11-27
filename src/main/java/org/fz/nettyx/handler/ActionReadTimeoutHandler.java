@@ -3,9 +3,11 @@ package org.fz.nettyx.handler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.timeout.ReadTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutHandler;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.action.ChannelExceptionAction;
 
 import java.util.concurrent.TimeUnit;
@@ -22,10 +24,12 @@ import static org.fz.nettyx.action.Actions.invokeAction;
 @Getter
 @Setter
 @Accessors(fluent = true, chain = true)
+@SuppressWarnings("java:S110")
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ActionReadTimeoutHandler extends ReadTimeoutHandler {
 
-    private final ChannelExceptionAction timeoutAction;
-    private final boolean                fireNext;
+    ChannelExceptionAction timeoutAction;
+    boolean                fireNext;
 
     /**
      * Instantiates a new Actionable read timeout handler.

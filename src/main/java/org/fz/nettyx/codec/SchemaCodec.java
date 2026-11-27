@@ -5,7 +5,9 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageCodec;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.schema.Schema;
 import org.fz.nettyx.serializer.schema.SchemaContext;
 import org.fz.nettyx.serializer.schema.SchemaSerializer;
@@ -20,6 +22,7 @@ import java.util.Map;
  * @version 1.0
  * @since 2026-09-18
  */
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SchemaCodec extends ByteToMessageCodec<Map<String, Object>>
 {
 
@@ -28,10 +31,10 @@ public class SchemaCodec extends ByteToMessageCodec<Map<String, Object>>
     private static final boolean DEFAULT_SKIP_LEFT_BYTES = true;
 
     @Getter
-    private final Schema           schema;
-    private final SchemaSerializer serializer;
+    Schema           schema;
+    SchemaSerializer serializer;
     @Getter
-    private final boolean          skipLeftBytes;
+    boolean          skipLeftBytes;
 
     public SchemaCodec(SchemaContext context, String schemaName)
     {

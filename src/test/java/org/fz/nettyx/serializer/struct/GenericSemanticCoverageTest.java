@@ -11,8 +11,8 @@ import org.fz.nettyx.beanmodel.valid.FlexibleGenericBasicArrayBean;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -39,14 +39,14 @@ public class GenericSemanticCoverageTest {
 
     @Test
     public void genericBasicUsesResolvedTypeValueAndDeclaredByteOrder() {
-        Type bigEndianType = new TypeReference<BigEndianGenericValue<cint>>() {}.getType();
-        BigEndianGenericValue<cint> bigEndian = deserialize(bigEndianType, new byte[]{1, 2, 3, 4});
-        assertEquals(cint.class, bigEndian.getValue().getClass());
+        Type bigEndianType = new TypeReference<BigEndianGenericValue<CInt>>() {}.getType();
+        BigEndianGenericValue<CInt> bigEndian = deserialize(bigEndianType, new byte[]{1, 2, 3, 4});
+        assertEquals(CInt.class, bigEndian.getValue().getClass());
         assertEquals(Integer.valueOf(0x01020304), bigEndian.getValue().value());
 
-        Type littleEndianType = new TypeReference<LittleEndianGenericValue<cint>>() {}.getType();
-        LittleEndianGenericValue<cint> littleEndian = deserialize(littleEndianType, new byte[]{4, 3, 2, 1});
-        assertEquals(cint.class, littleEndian.getValue().getClass());
+        Type littleEndianType = new TypeReference<LittleEndianGenericValue<CInt>>() {}.getType();
+        LittleEndianGenericValue<CInt> littleEndian = deserialize(littleEndianType, new byte[]{4, 3, 2, 1});
+        assertEquals(CInt.class, littleEndian.getValue().getClass());
         assertEquals(Integer.valueOf(0x01020304), littleEndian.getValue().value());
 
         assertArrayEquals(new byte[]{1, 2, 3, 4}, serialize(bigEndianType, bigEndian));
@@ -55,18 +55,18 @@ public class GenericSemanticCoverageTest {
 
     @Test
     public void sameRawGenericTypeKeepsActualTypesIsolated() {
-        Type intType = new TypeReference<BigEndianGenericValue<cint>>() {}.getType();
-        Type charType = new TypeReference<BigEndianGenericValue<cchar>>() {}.getType();
+        Type intType = new TypeReference<BigEndianGenericValue<CInt>>() {}.getType();
+        Type charType = new TypeReference<BigEndianGenericValue<CChar>>() {}.getType();
 
-        BigEndianGenericValue<cint> intValue = deserialize(intType, new byte[]{0, 0, 0, 42});
-        BigEndianGenericValue<cchar> charValue = deserialize(charType, new byte[]{7});
-        BigEndianGenericValue<cint> intValueAgain = deserialize(intType, new byte[]{0, 0, 0, 43});
+        BigEndianGenericValue<CInt> intValue = deserialize(intType, new byte[]{0, 0, 0, 42});
+        BigEndianGenericValue<CChar> charValue = deserialize(charType, new byte[]{7});
+        BigEndianGenericValue<CInt> intValueAgain = deserialize(intType, new byte[]{0, 0, 0, 43});
 
-        assertEquals(cint.class, intValue.getValue().getClass());
+        assertEquals(CInt.class, intValue.getValue().getClass());
         assertEquals(Integer.valueOf(42), intValue.getValue().value());
-        assertEquals(cchar.class, charValue.getValue().getClass());
+        assertEquals(CChar.class, charValue.getValue().getClass());
         assertEquals(Byte.valueOf((byte) 7), charValue.getValue().value());
-        assertEquals(cint.class, intValueAgain.getValue().getClass());
+        assertEquals(CInt.class, intValueAgain.getValue().getClass());
         assertEquals(Integer.valueOf(43), intValueAgain.getValue().value());
     }
 
@@ -75,23 +75,23 @@ public class GenericSemanticCoverageTest {
         byte[] bytes = {127, 1, 2, 3, 4};
         ConcreteGenericHierarchy decoded = deserialize(ConcreteGenericHierarchy.class, bytes);
 
-        assertEquals(cchar.class, decoded.getFirst().getClass());
+        assertEquals(CChar.class, decoded.getFirst().getClass());
         assertEquals(Byte.valueOf((byte) 127), decoded.getFirst().value());
-        assertEquals(cint.class, decoded.getSecond().getClass());
+        assertEquals(CInt.class, decoded.getSecond().getClass());
         assertEquals(Integer.valueOf(0x01020304), decoded.getSecond().value());
         assertArrayEquals(bytes, serialize(ConcreteGenericHierarchy.class, decoded));
     }
 
     @Test
     public void parameterizedStructArraysSupportFixedAndFlexibleElements() {
-        Type type = new TypeReference<GenericStructArrayBean<BigEndianGenericValue<cint>>>() {}.getType();
+        Type type = new TypeReference<GenericStructArrayBean<BigEndianGenericValue<CInt>>>() {}.getType();
         byte[] bytes = {
                 0, 0, 0, 1,
                 0, 0, 0, 2,
                 0, 0, 0, 3
         };
 
-        GenericStructArrayBean<BigEndianGenericValue<cint>> decoded = deserialize(type, bytes);
+        GenericStructArrayBean<BigEndianGenericValue<CInt>> decoded = deserialize(type, bytes);
         assertEquals(2, decoded.getFixed().length);
         assertEquals(1, decoded.getFixed()[0].getValue().value().intValue());
         assertEquals(2, decoded.getFixed()[1].getValue().value().intValue());
@@ -102,14 +102,14 @@ public class GenericSemanticCoverageTest {
 
     @Test
     public void nullFixedAndEmptyFlexibleGenericStructArraysHaveDeterministicEncoding() {
-        Type type = new TypeReference<GenericStructArrayBean<BigEndianGenericValue<cint>>>() {}.getType();
-        GenericStructArrayBean<BigEndianGenericValue<cint>> value = new GenericStructArrayBean<>();
+        Type type = new TypeReference<GenericStructArrayBean<BigEndianGenericValue<CInt>>>() {}.getType();
+        GenericStructArrayBean<BigEndianGenericValue<CInt>> value = new GenericStructArrayBean<>();
         value.setFlexible(new BigEndianGenericValue[0]);
 
         byte[] bytes = serialize(type, value);
         assertArrayEquals(new byte[8], bytes);
 
-        GenericStructArrayBean<BigEndianGenericValue<cint>> decoded = deserialize(type, bytes);
+        GenericStructArrayBean<BigEndianGenericValue<CInt>> decoded = deserialize(type, bytes);
         assertEquals(2, decoded.getFixed().length);
         assertEquals(Integer.valueOf(0), decoded.getFixed()[0].getValue().value());
         assertEquals(Integer.valueOf(0), decoded.getFixed()[1].getValue().value());
@@ -118,8 +118,8 @@ public class GenericSemanticCoverageTest {
 
     @Test
     public void flexibleGenericBasicArraySupportsEmptyInputAndRejectsPartialElement() {
-        Type type = new TypeReference<FlexibleGenericBasicArrayBean<cint>>() {}.getType();
-        FlexibleGenericBasicArrayBean<cint> empty = deserialize(type, new byte[0]);
+        Type type = new TypeReference<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
+        FlexibleGenericBasicArrayBean<CInt> empty = deserialize(type, new byte[0]);
         assertEquals(0, empty.getValues().length);
 
         ByteBuf partial = Unpooled.wrappedBuffer(new byte[]{1, 0, 0, 0, 2, 0});
@@ -141,11 +141,11 @@ public class GenericSemanticCoverageTest {
         assertThrows(TypeJudgmentException.class,
                      () -> deserialize(stringType, new byte[]{0, 0, 0, 1}));
 
-        Type wildcardType = new TypeReference<GenericBox<? extends cint>>() {}.getType();
+        Type wildcardType = new TypeReference<GenericBox<? extends CInt>>() {}.getType();
         assertThrows(TypeJudgmentException.class,
                      () -> deserialize(wildcardType, new byte[]{0, 0, 0, 1}));
 
-        Type arrayType = new TypeReference<GenericBox<cint[]>>() {}.getType();
+        Type arrayType = new TypeReference<GenericBox<CInt[]>>() {}.getType();
         assertThrows(TypeJudgmentException.class,
                      () -> deserialize(arrayType, new byte[]{0, 0, 0, 1}));
     }

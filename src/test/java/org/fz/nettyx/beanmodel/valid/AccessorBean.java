@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.valid;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Counts getter and setter calls so tests can verify how the serializer accesses struct fields.
@@ -12,16 +12,16 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
  */
 @Struct(endian = Struct.Endian.BE)
 public class AccessorBean {
-    private cint value;
+    private CInt value;
     private transient int getterCalls;
     private transient int setterCalls;
 
-    public cint getValue() {
+    public CInt getValue() {
         getterCalls++;
         return value;
     }
 
-    public void setValue(cint value) {
+    public void setValue(CInt value) {
         setterCalls++;
         this.value = value;
     }

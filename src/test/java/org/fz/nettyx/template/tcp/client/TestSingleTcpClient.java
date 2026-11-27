@@ -47,9 +47,9 @@ public class TestSingleTcpClient extends SingleChannelClientTemplate {
                     log.info(cf.channel().localAddress() + ": ok");
                 })
                 .whenCancelled((ls, cf) -> log.info("cancel"))
-                .whenFailure(redo(testClient::connect, 10, TimeUnit.SECONDS, 3, (l, c) -> System.err.println("Final retry failed")))
+                .whenFailure(redo(() -> testClient.connect(true), 10, TimeUnit.SECONDS, 3, (l, c) -> System.err.println("Final retry failed")))
                 .whenDone((ls, cf) -> log.info("done"));
 
-        testClient.connect().addListener(listener);
+        testClient.connect(true).addListener(listener);
     }
 }

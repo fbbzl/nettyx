@@ -8,10 +8,10 @@ import org.fz.nettyx.codec.model.GirlFriend;
 import org.fz.nettyx.codec.model.Son;
 import org.fz.nettyx.codec.model.User;
 import org.fz.nettyx.codec.model.Wife;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -39,7 +39,7 @@ import static org.junit.Assert.assertFalse;
 public class GenericResolutionIntegrationTest {
 
     private static final Type USER_TYPE =
-            new TypeReference<User<clong4, Wife<culong8, Son<clong4, Bill>>, GirlFriend>>() {}.getType();
+            new TypeReference<User<CLong4, Wife<CuLong8, Son<CLong4, Bill>>, GirlFriend>>() {}.getType();
 
     @BeforeClass
     public static void scanModels() {
@@ -59,7 +59,7 @@ public class GenericResolutionIntegrationTest {
     @Test
     public void inheritedNullFieldKeepsItsFourByteWidth() {
         InheritedInt bean = new InheritedInt();
-        bean.setTail(new cchar(55));
+        bean.setTail(new CChar(55));
 
         assertArrayEquals(new byte[]{0, 0, 0, 0, 55}, serialize(InheritedInt.class, bean));
     }
@@ -144,12 +144,12 @@ public class GenericResolutionIntegrationTest {
      */
     public static class InheritedFields<T> {
         private T value;
-        private cchar tail;
+        private CChar tail;
 
         public T getValue() { return value; }
         public void setValue(T value) { this.value = value; }
-        public cchar getTail() { return tail; }
-        public void setTail(cchar tail) { this.tail = tail; }
+        public CChar getTail() { return tail; }
+        public void setTail(CChar tail) { this.tail = tail; }
     }
 
     /**
@@ -159,7 +159,7 @@ public class GenericResolutionIntegrationTest {
      * @version 1.0
      * @since 2026-11-11
      */
-    public static class UnrelatedOwner extends InheritedFields<cchar> {
+    public static class UnrelatedOwner extends InheritedFields<CChar> {
         /**
          * Provides a generic interface whose owner has a different binding for the inherited field.
          *
@@ -187,7 +187,7 @@ public class GenericResolutionIntegrationTest {
      * @since 2026-11-11
      */
     @Struct(endian = Struct.Endian.BE)
-    public static class InheritedViaMiddle extends MiddleFields<cint> {}
+    public static class InheritedViaMiddle extends MiddleFields<CInt> {}
 
     /**
      * Binds the inherited value to a four-byte integer while implementing an unrelated member interface.
@@ -197,5 +197,5 @@ public class GenericResolutionIntegrationTest {
      * @since 2026-11-11
      */
     @Struct(endian = Struct.Endian.BE)
-    public static class InheritedInt extends InheritedFields<cint> implements UnrelatedOwner.Tag<String> {}
+    public static class InheritedInt extends InheritedFields<CInt> implements UnrelatedOwner.Tag<String> {}
 }

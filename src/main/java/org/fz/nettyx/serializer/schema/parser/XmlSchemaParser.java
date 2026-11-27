@@ -1,9 +1,12 @@
 package org.fz.nettyx.serializer.schema.parser;
 
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import lombok.experimental.UtilityClass;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.serializer.schema.Schema.SchemaField;
 import org.fz.nettyx.serializer.schema.Schema;
+import org.fz.nettyx.serializer.schema.parser.SchemaFieldParser.FieldSource;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.EntityResolver;
@@ -26,21 +29,23 @@ import java.util.Map;
  * <!DOCTYPE structs PUBLIC "-//fbbzl//DTD Nettyx Struct Config 1.0//EN" "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd">
  * <structs namespace="device">
  *     <struct name="Device" endian="LE">
- *         <field name="id"     type="cint"/>
+ *         <field name="id"     type="CInt"/>
  *         <field name="name"   type="char" length="16" charset="GBK"/>
  *         <field name="raw"    type="byte" length="4"/>
- *         <field name="values" type="cint" array="10"/>
- *         <field name="tail"   type="cuchar" array="*"/>
+ *         <field name="values" type="CInt" array="10"/>
  *         <field name="gps"    struct="geo.GpsPoint"/>
+ *         <field name="tail"   type="CuChar" array="*"/>
  *     </struct>
  * </structs>
  * }</pre>
+ * Load the schema that defines {@code geo.GpsPoint} alongside this one.
  * the DOCTYPE is optional, the dtd is bundled in the jar and resolved locally like mybatis mappers
  *
  * @author fengbinbin
  * @version 1.0
  * @since 2026-08-16
  */
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class XmlSchemaParser
 {
 
@@ -48,6 +53,8 @@ public class XmlSchemaParser
     public static final String DOCTYPE_SYSTEM_ID = "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd";
 
     static final String DTD_RESOURCE = "org/fz/nettyx/serializer/schema/struct-config.dtd";
+
+    SchemaFieldParser fieldParser = new SchemaFieldParser();
 
     /**
      * Defines the element names recognized in an XML schema document.
@@ -59,10 +66,9 @@ public class XmlSchemaParser
     @UtilityClass
     private class Tag
     {
-        private static final String
-                SCHEMAS = "structs",
-                SCHEMA  = "struct",
-                FIELD   = "field";
+        private static final String SCHEMAS = "structs";
+        private static final String SCHEMA  = "struct";
+        private static final String FIELD   = "field";
     }
 
     /**
@@ -75,16 +81,15 @@ public class XmlSchemaParser
     @UtilityClass
     private class Attributes
     {
-
-        private static final String
-                NAMESPACE  = "namespace",
-                NAME       = "name",
-                ENDIAN     = "endian",
-                TYPE       = "type",
-                SCHEMA_REF = "struct",
-                LENGTH     = "length",
-                ARRAY      = "array",
-                CHARSET    = "charset";
+        private static final
+        String NAMESPACE = "namespace";
+        String NAME       = "name";
+        String ENDIAN     = "endian";
+        String TYPE       = "type";
+        String SCHEMA_REF = Tag.SCHEMA;
+        String LENGTH     = "length";
+        String ARRAY      = "array";
+        String CHARSET    = "charset";
     }
 
     public Map<String, Schema> parse(String location, InputStream input)
@@ -141,7 +146,8 @@ public class XmlSchemaParser
         String array     = attr(fieldEl, Attributes.ARRAY);
         String charset   = attr(fieldEl, Attributes.CHARSET);
 
-        return SchemaField.fromConfig(name, type, schemaRef, length, array, charset, schemaName, location);
+        return fieldParser.fromConfig(name, type, schemaRef, length, array, charset,
+                                      new FieldSource(schemaName, location));
     }
 
     private static String attr(Element element, String name)
@@ -167,6 +173,7 @@ public class XmlSchemaParser
             factory.setExpandEntityReferences(false);
         }
         catch (Exception ignored) {
+            // Keep parsing if the XML provider rejects a setting. The resolver still limits external lookups.
         }
     }
 

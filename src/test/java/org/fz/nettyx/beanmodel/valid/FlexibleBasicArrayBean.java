@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Provides a variable-length array of little-endian integers for serialization tests.
@@ -18,5 +18,5 @@ import org.fz.nettyx.serializer.basic.c.signed.cint;
 @Setter
 public class FlexibleBasicArrayBean {
     @ToArray(flexible = true)
-    private cint[] values;
+    private CInt[] values;
 }

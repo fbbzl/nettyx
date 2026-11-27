@@ -1,12 +1,18 @@
 package org.fz.nettyx.codec;
 
+import io.netty.buffer.AbstractByteBufAllocator;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
+import io.netty.buffer.UnpooledHeapByteBuf;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.DecoderException;
 import org.fz.nettyx.codec.EscapeCodec.EscapeMap;
 import org.junit.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.*;
@@ -73,6 +79,48 @@ public class EscapeCodecTest {
         encoded.release();
 
         assertFalse(channel.finish());
+    }
+
+    @Test
+    public void emptyDecoderMapPassesThroughInputAndReleasesIt() {
+        ConsumingEscapeDecoder decoder = new ConsumingEscapeDecoder(new EscapeMap());
+        EmbeddedChannel channel = new EmbeddedChannel(decoder);
+        byte[] original = {0x01, 0x02, 0x03};
+        ByteBuf input = Unpooled.wrappedBuffer(original);
+        try {
+            assertTrue(channel.writeInbound(input));
+            assertEquals(original.length, decoder.consumedBytes());
+
+            ByteBuf decoded = channel.readInbound();
+            assertNotNull(decoded);
+            assertArrayEquals(original, ByteBufUtil.getBytes(decoded));
+            assertEquals(1, decoded.refCnt());
+            decoded.release();
+            assertEquals(0, decoded.refCnt());
+            assertNull(channel.readInbound());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    public void emptyEncoderMapPassesThroughInputBytes() {
+        EmbeddedChannel channel = new EmbeddedChannel(new EscapeCodec.EscapeEncoder(new EscapeMap()));
+        byte[] original = {0x01, 0x02, 0x03};
+        ByteBuf input = Unpooled.wrappedBuffer(original);
+        try {
+            assertTrue(channel.writeOutbound(input));
+            assertEquals(0, input.refCnt());
+
+            ByteBuf encoded = channel.readOutbound();
+            assertNotNull(encoded);
+            assertArrayEquals(original, ByteBufUtil.getBytes(encoded));
+            assertEquals(1, encoded.refCnt());
+            encoded.release();
+            assertEquals(0, encoded.refCnt());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
     }
 
     @Test
@@ -256,6 +304,34 @@ public class EscapeCodecTest {
     }
 
     @Test
+    public void rejectsContainedOriginalsWhenConstructingOrAddingMappings()
+    {
+        EscapeMap map = new EscapeMap();
+        map.putHex("0102", "42");
+        assertThrows(IllegalArgumentException.class, () -> map.putHex("01", "41"));
+        assertThrows(IllegalArgumentException.class, () -> map.putHex("00010203", "43"));
+        assertEquals(1, map.size());
+
+        Map<byte[], byte[]> entries = Map.of(new byte[]{1, 2, 3}, new byte[]{0x42},
+                                            new byte[]{2}, new byte[]{0x41});
+        assertThrows(IllegalArgumentException.class, () -> new EscapeMap(entries));
+    }
+
+    @Test
+    public void rejectsReplacementsContainedInAnyOriginal()
+    {
+        EscapeMap map = new EscapeMap();
+        map.putHex("0102", "42");
+        assertThrows(IllegalArgumentException.class, () -> map.putHex("03", "01"));
+        assertThrows(IllegalArgumentException.class, () -> map.putHex("034204", "43"));
+        assertThrows(IllegalArgumentException.class, () -> map.putHex("03", "42"));
+        assertEquals(1, map.size());
+
+        Map<byte[], byte[]> entries = Map.of(new byte[]{1, 2, 3}, new byte[]{2});
+        assertThrows(IllegalArgumentException.class, () -> new EscapeMap(entries));
+    }
+
+    @Test
     public void putReplacesRealByContentAndKeepsConfigurationAfterRejectedUpdate()
     {
         EscapeMap map = new EscapeMap();
@@ -292,6 +368,101 @@ public class EscapeCodecTest {
     }
 
     @Test
+    public void longEscapeMatchesAllBytesInBothDirections()
+    {
+        EscapeMap map = new EscapeMap();
+        map.putHex("010203", "414243");
+        EmbeddedChannel channel = new EmbeddedChannel(new EscapeCodec(map));
+        try {
+            assertTrue(channel.writeOutbound(Unpooled.wrappedBuffer(ByteBufUtil.decodeHexDump("01040301020301"))));
+            ByteBuf encoded = channel.readOutbound();
+            try {
+                assertEquals("01040341424301", ByteBufUtil.hexDump(encoded));
+            } finally {
+                encoded.release();
+            }
+
+            assertTrue(channel.writeInbound(Unpooled.wrappedBuffer(ByteBufUtil.decodeHexDump("41444341424341"))));
+            ByteBuf decoded = channel.readInbound();
+            try {
+                assertEquals("41444301020341", ByteBufUtil.hexDump(decoded));
+            } finally {
+                decoded.release();
+            }
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    public void decoderReleasesOutputWhenExpansionFails()
+    {
+        EscapeMap map = new EscapeMap();
+        map.putHex("0102", "42");
+        EmbeddedChannel channel = new EmbeddedChannel(new EscapeCodec(map));
+        ByteBuf output = Unpooled.buffer(1, 1);
+        AbstractByteBufAllocator allocator = new AbstractByteBufAllocator(false) {
+            @Override
+            protected ByteBuf newHeapBuffer(int initialCapacity, int maxCapacity)
+            {
+                return output;
+            }
+
+            @Override
+            protected ByteBuf newDirectBuffer(int initialCapacity, int maxCapacity)
+            {
+                return Unpooled.directBuffer(initialCapacity, maxCapacity);
+            }
+
+            @Override
+            public boolean isDirectBufferPooled()
+            {
+                return false;
+            }
+        };
+        try {
+            ByteBuf input = new UnpooledHeapByteBuf(allocator, 1, 1).writeByte(0x42);
+            DecoderException error = assertThrows(DecoderException.class, () -> channel.writeInbound(input));
+            assertTrue(error.getCause() instanceof IndexOutOfBoundsException);
+            assertNull(channel.readInbound());
+            assertEquals(0, output.refCnt());
+        } finally {
+            channel.finishAndReleaseAll();
+            if (output.refCnt() > 0) output.release();
+        }
+    }
+
+    @Test
+    public void duplexCodecRejectsAnEmptyMappingOnEitherSide()
+    {
+        EscapeMap empty = new EscapeMap();
+        EscapeMap configured = new EscapeMap();
+        configured.putHex("01", "42");
+        assertThrows(IllegalArgumentException.class, () -> new EscapeCodec(empty));
+        assertThrows(IllegalArgumentException.class, () ->
+                new EscapeCodec(new EscapeCodec.EscapeDecoder(configured), new EscapeCodec.EscapeEncoder(empty)));
+    }
+
+    @Test
+    public void rejectsNullMappingsWithoutChangingConfiguration()
+    {
+        byte[] real = {1}, replacement = {0x42};
+        EscapeMap map = new EscapeMap();
+        map.put(real, replacement);
+        assertThrows(IllegalArgumentException.class, () -> map.put(null, replacement));
+        assertThrows(IllegalArgumentException.class, () -> map.put(real, null));
+        assertEquals(1, map.size());
+        assertArrayEquals(replacement, map.put(real, new byte[]{0x43}));
+
+        Map<byte[], byte[]> entries = new HashMap<>();
+        entries.put(null, replacement);
+        assertThrows(IllegalArgumentException.class, () -> new EscapeMap(entries));
+        entries.clear();
+        entries.put(real, null);
+        assertThrows(IllegalArgumentException.class, () -> new EscapeMap(entries));
+    }
+
+    @Test
     public void codecKeepsIndependentValidatedConfiguration()
     {
         byte[] real = {1}, replacement = {2};
@@ -323,6 +494,29 @@ public class EscapeCodecTest {
             }
         } finally {
             channel.finishAndReleaseAll();
+        }
+    }
+
+    private static final class ConsumingEscapeDecoder extends EscapeCodec.EscapeDecoder
+    {
+        private int consumedBytes;
+
+        private ConsumingEscapeDecoder(EscapeMap map)
+        {
+            super(map);
+        }
+
+        @Override
+        protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out)
+        {
+            int readerIndex = in.readerIndex();
+            super.decode(ctx, in, out);
+            consumedBytes += in.readerIndex() - readerIndex;
+        }
+
+        private int consumedBytes()
+        {
+            return consumedBytes;
         }
     }
 }

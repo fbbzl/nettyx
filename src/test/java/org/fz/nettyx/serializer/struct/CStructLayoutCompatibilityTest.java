@@ -2,9 +2,9 @@ package org.fz.nettyx.serializer.struct;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuint;
-import org.fz.nettyx.serializer.basic.c.unsigned.cushort;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
 import org.fz.nettyx.serializer.cmodel.NativePaddedPacket;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -45,10 +45,10 @@ public class CStructLayoutCompatibilityTest {
     @Test
     public void encodesNativeCStructFieldsAtExpectedOffsets() {
         NativePaddedPacket packet = new NativePaddedPacket();
-        packet.setKind(new cuchar(0x7A));
+        packet.setKind(new CuChar(0x7A));
         packet.setAlignment(new byte[3]);
-        packet.setMessageId(new cuint(0x12345678L));
-        packet.setSamples(new cushort[]{new cushort(0x1357), new cushort(0x2468)});
+        packet.setMessageId(new CuInt(0x12345678L));
+        packet.setSamples(new CuShort[]{new CuShort(0x1357), new CuShort(0x2468)});
 
         ByteBuf writing = Unpooled.buffer();
         try {

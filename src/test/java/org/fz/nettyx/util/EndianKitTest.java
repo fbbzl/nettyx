@@ -266,6 +266,39 @@ public class EndianKitTest {
     }
 
     @Test
+    public void reverseOperationsPreserveTruncationAndFloatingPointBits() {
+        BigInteger unsignedLong = BigInteger.ONE.shiftLeft(Long.SIZE).add(new BigInteger("FEDCBA9876543210", 16));
+        int[] floatBits = {0, 0x80000000, 0x7F800000, 0x7FC00001, 0xFFC12345};
+        long[] doubleBits = {0L, 0x8000000000000000L, 0x7FF0000000000000L,
+                             0x7FF8000000000001L, 0xFFF8123456789ABCL};
+
+        for (EndianKit endian : EndianKit.values()) {
+            EndianKit other = endian == EndianKit.BE ? EndianKit.LE : EndianKit.BE;
+            assertEquals(other.toUnsignedByte(endian.fromUnsignedByte((short) -1)),
+                         endian.reverseUnsignedByte((short) -1));
+            assertEquals(other.toUnsignedShort(endian.fromUnsignedShort(0x1FEDC)),
+                         endian.reverseUnsignedShort(0x1FEDC));
+            assertEquals(other.toUnsignedInt(endian.fromUnsignedInt(0x1FEDCBA98L)),
+                         endian.reverseUnsignedInt(0x1FEDCBA98L));
+            assertEquals(other.toUnsignedLong(endian.fromUnsignedLong(unsignedLong)),
+                         endian.reverseUnsignedLong(unsignedLong));
+
+            for (int bits : floatBits) {
+                float value = Float.intBitsToFloat(bits);
+                float expected = other.toFloat(endian.fromFloat(value));
+                assertEquals(Float.floatToRawIntBits(expected),
+                             Float.floatToRawIntBits(endian.reverseFloat(value)));
+            }
+            for (long bits : doubleBits) {
+                double value = Double.longBitsToDouble(bits);
+                double expected = other.toDouble(endian.fromDouble(value));
+                assertEquals(Double.doubleToRawLongBits(expected),
+                             Double.doubleToRawLongBits(endian.reverseDouble(value)));
+            }
+        }
+    }
+
+    @Test
     public void fromNumberSupportsEveryPrimitiveWrapper() {
         Number[] values = {(byte) 1, (short) 0x0203, 0x04050607, 0x08090A0B0C0D0E0FL, 1.5f, 2.5d};
         int[] lengths = {1, 2, 4, 8, 4, 8};

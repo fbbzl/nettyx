@@ -1,5 +1,6 @@
 package org.fz.nettyx.serializer.struct.annotation;
 
+import cn.hutool.core.util.CharsetUtil;
 import io.netty.buffer.ByteBuf;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.TooLessBytesException;
@@ -39,7 +40,7 @@ public @interface ToCharSequence {
      * @return the legal charset
      * @see StandardCharsets
      */
-    String charset() default "UTF-8";
+    String charset() default CharsetUtil.UTF_8;
 
     /**
      * Buffer length int.

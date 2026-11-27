@@ -5,7 +5,9 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageCodec;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -19,10 +21,11 @@ import java.util.List;
  * @since 2021 /4/9 16:35
  */
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StringMessageCodec extends ByteToMessageCodec<String> {
 
     private static final InternalLogger log = InternalLoggerFactory.getInstance(StringMessageCodec.class);
-    private final        Charset        charset;
+    Charset        charset;
 
     @Override
     protected void decode(ChannelHandlerContext channelHandlerContext, ByteBuf in, List<Object> list)

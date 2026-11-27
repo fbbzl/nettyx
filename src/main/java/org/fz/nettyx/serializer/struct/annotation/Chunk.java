@@ -100,7 +100,8 @@ public @interface Chunk {
 
         static int computePadding(Chunk chunk, int valueLength)
         {
-            int chunkLength = chunk.length(), padding = chunkLength - valueLength;
+            int chunkLength = chunk.length();
+            int padding     = chunkLength - valueLength;
             Throws.ifTrue(padding < 0,
                           () -> new IllegalArgumentException("chunk buffer length is: [" + chunkLength + "], but got "
                                                              + "length: [" + valueLength + "]"));

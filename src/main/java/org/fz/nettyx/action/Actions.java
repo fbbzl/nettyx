@@ -137,8 +137,11 @@ public interface Actions {
             ChannelHandlerContext  ctx,
             Throwable              cause)
     {
-        invokeAction(exceptionAction, ctx, cause);
-        ctx.channel().close();
+        try {
+            invokeAction(exceptionAction, ctx, cause);
+        } finally {
+            ctx.channel().close();
+        }
     }
 
 }

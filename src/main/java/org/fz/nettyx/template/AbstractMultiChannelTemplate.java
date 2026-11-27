@@ -5,10 +5,11 @@ import cn.hutool.core.map.SafeConcurrentHashMap;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.*;
 import io.netty.util.AttributeKey;
-import io.netty.util.ReferenceCountUtil;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.experimental.FieldDefaults;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.listener.ActionChannelFutureListener;
 import org.fz.nettyx.util.ChannelState;
@@ -83,60 +84,30 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
 
     public void closeChannelGracefully(K key)
     {
-        if (gracefullyCloseable(getChannel(key))) {
-            this.getChannel(key).close();
+        Channel channel = getChannel(key);
+        if (gracefullyCloseable(channel)) {
+            channel.close();
         }
     }
 
     public void closeChannelGracefully(K key, ChannelPromise promise)
     {
-        if (gracefullyCloseable(getChannel(key))) {
-            this.getChannel(key).close(promise);
+        Channel channel = getChannel(key);
+        if (gracefullyCloseable(channel)) {
+            channel.close(promise);
         }
     }
 
     public ChannelPromise write(K channelKey, Object message)
     {
         Channel channel = channelStorage.get(channelKey);
-
-        if (notActive(channel) || notWritable(channel)) {
-            log.debug("channel not in usable status, channel key is [{}], message will be discard: {}", channelKey,
-                      message);
-            ReferenceCountUtil.safeRelease(message);
-            return failurePromise(channel, "channel: [" + channel + "] is not usable");
-        }
-
-        ChannelPromise promise = channel.newPromise();
-        try {
-            channel.write(message, promise);
-            return promise;
-        } catch (Exception exception) {
-            ReferenceCountUtil.safeRelease(message);
-            throw new ChannelException("exception occurred while sending the message [" + message + "], address is " +
-                                       "[" + channel.remoteAddress() + "]", exception);
-        }
+        return send(channel, message, false, true, channelKey, log);
     }
 
     public ChannelPromise writeAndFlush(K channelKey, Object message)
     {
         Channel channel = channelStorage.get(channelKey);
-
-        if (notActive(channel) || notWritable(channel)) {
-            log.debug("channel not in usable status, channel key is [{}], message will be discard: {}", channelKey,
-                      message);
-            ReferenceCountUtil.safeRelease(message);
-            return failurePromise(channel, "channel: [" + channel + "] is not usable");
-        }
-
-        ChannelPromise promise = channel.newPromise();
-        try {
-            channel.writeAndFlush(message, promise);
-            return promise;
-        } catch (Exception exception) {
-            ReferenceCountUtil.safeRelease(message);
-            throw new ChannelException("exception occurred while sending the message [" + message + "], address is " +
-                                       "[" + channel.remoteAddress() + "]", exception);
-        }
+        return send(channel, message, true, true, channelKey, log);
     }
 
     protected void clear()
@@ -180,13 +151,14 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
                 .group(getEventLoopGroup())
                 .channelFactory(() -> {
                     C chl = new ReflectiveChannelFactory<>(getChannelClass()).newChannel();
+                    boolean configured = false;
                     try {
                         doChannelConfig(key, (F) chl.config());
-                    } catch (RuntimeException | Error failure) {
-                        chl.unsafe().closeForcibly();
-                        throw failure;
+                        configured = true;
+                        return chl;
+                    } finally {
+                        if (!configured) chl.unsafe().closeForcibly();
                     }
-                    return chl;
                 })
                 .handler(channelInitializer());
     }
@@ -214,9 +186,10 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
      * @version 1.0
      * @since 2021 /4/29 10:19
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class ChannelStorage<K> {
 
-        private final Map<K, Channel> storage;
+        Map<K, Channel> storage;
 
         /**
          * Instantiates a new Channel storage.

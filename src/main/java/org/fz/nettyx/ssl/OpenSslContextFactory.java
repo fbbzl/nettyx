@@ -1,13 +1,15 @@
 package org.fz.nettyx.ssl;
 
-import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.text.CharSequenceUtil;
 import io.netty.handler.ssl.ClientAuth;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 
 import javax.net.ssl.SSLException;
 import java.nio.file.Path;
@@ -23,18 +25,19 @@ import java.nio.file.Paths;
 
 @Data
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class OpenSslContextFactory {
 
     private static final InternalLogger log = InternalLoggerFactory.getInstance(OpenSslContextFactory.class);
-    private final        OpenSslConfig  openSslConfig;
+    OpenSslConfig  openSslConfig;
 
     public SslContext getServerSslContext() throws SSLException
     {
         Path cert = Paths.get(openSslConfig.cert());
         Path key  = Paths.get(openSslConfig.key());
         Path root = Paths.get(openSslConfig.root());
-        String keyPass = openSslConfig.keyPass();
-        return StrUtil.isEmpty(keyPass)
+        String keyPass = validatedKeyPassword();
+        return CharSequenceUtil.isEmpty(keyPass)
                ? getServerSslContext(cert, key, root)
                : getServerSslContext(cert, key, keyPass, root);
     }
@@ -44,10 +47,18 @@ public class OpenSslContextFactory {
         Path cert = Paths.get(openSslConfig.cert());
         Path key  = Paths.get(openSslConfig.key());
         Path root = Paths.get(openSslConfig.root());
-        String keyPass = openSslConfig.keyPass();
-        return StrUtil.isEmpty(keyPass)
+        String keyPass = validatedKeyPassword();
+        return CharSequenceUtil.isEmpty(keyPass)
                ? getClientSslContext(cert, key, root)
                : getClientSslContext(cert, key, keyPass, root);
+    }
+
+    private String validatedKeyPassword()
+    {
+        String keyPass = openSslConfig.keyPass();
+        if (!CharSequenceUtil.isEmpty(keyPass) && CharSequenceUtil.isBlank(keyPass))
+            throw new IllegalArgumentException("Private key password must not contain only whitespace");
+        return keyPass;
     }
 
     //****************************************************************************************************************//

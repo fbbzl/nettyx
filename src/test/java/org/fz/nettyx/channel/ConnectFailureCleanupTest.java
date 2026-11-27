@@ -8,8 +8,8 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.DefaultChannelConfig;
 import io.netty.channel.oio.OioEventLoopGroup;
-import org.fz.nettyx.channel.bluetooth.BtDeviceAddress;
-import org.fz.nettyx.channel.bluetooth.client.BtChannel;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.channel.serial.SerialCommChannel;
 import org.junit.Test;
 
@@ -27,7 +27,7 @@ import java.util.function.BooleanSupplier;
 import static org.junit.Assert.*;
 
 /**
- * Verifies failed serial and Bluetooth connects release channel resources.
+ * Verifies failed serial connects release channel resources.
  *
  * @author fengbinbin
  * @version 1.0
@@ -48,12 +48,12 @@ public class ConnectFailureCleanupTest
     }
 
     @Test(timeout = 10_000)
-    public void bluetoothConnectFailureClosesAllocatedConnection() throws Exception
+    public void serialDriverErrorClosesOpenedPort() throws Exception
     {
-        IOException failure = new IOException("simulated Bluetooth setup failure");
-        FailingBluetoothChannel channel = new FailingBluetoothChannel(failure);
+        Error failure = new UnsatisfiedLinkError("simulated serial driver failure");
+        FailingSerialChannel channel = new FailingSerialChannel(failure);
 
-        assertConnectFailureCloses(channel, new BtDeviceAddress("bt-test"), failure);
+        assertConnectFailureCloses(channel, new SerialCommChannel.SerialCommAddress("COM-test"), failure);
         assertFalse(channel.resourceOpen);
         assertEquals(1, channel.closeCount.get());
     }
@@ -65,16 +65,6 @@ public class ConnectFailureCleanupTest
         FailingSerialChannel channel = new FailingSerialChannel(failure);
 
         assertFailureListenerCannotReconnect(channel, new SerialCommChannel.SerialCommAddress("COM-test"), failure,
-                                             channel.connectAttempts, channel.closeCount, () -> channel.resourceOpen);
-    }
-
-    @Test(timeout = 10_000)
-    public void connectFailureListenerCannotReconnectBluetoothChannel() throws Exception
-    {
-        IOException failure = new IOException("simulated Bluetooth setup failure");
-        FailingBluetoothChannel channel = new FailingBluetoothChannel(failure);
-
-        assertFailureListenerCannotReconnect(channel, new BtDeviceAddress("bt-test"), failure,
                                              channel.connectAttempts, channel.closeCount, () -> channel.resourceOpen);
     }
 
@@ -95,8 +85,7 @@ public class ConnectFailureCleanupTest
             assertFalse(channel.isRegistered());
         }
         finally {
-            channel.close().await(5, TimeUnit.SECONDS);
-            assertTrue(group.shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).await(5, TimeUnit.SECONDS));
+            shutdown(channel, group);
         }
     }
 
@@ -130,9 +119,15 @@ public class ConnectFailureCleanupTest
             assertEquals(1, closeCount.get());
         }
         finally {
-            channel.close().await(5, TimeUnit.SECONDS);
-            assertTrue(group.shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).await(5, TimeUnit.SECONDS));
+            shutdown(channel, group);
         }
+    }
+
+    private static void shutdown(Channel channel, OioEventLoopGroup group) throws InterruptedException {
+        channel.close().await(5, TimeUnit.SECONDS);
+        // Deregistration can still be moving this loop from the group's active set to its idle set.
+        assertTrue(channel.eventLoop().shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).await(5, TimeUnit.SECONDS));
+        assertTrue(group.shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).await(5, TimeUnit.SECONDS));
     }
 
     private static CountDownLatch observeUnregistration(Channel channel)
@@ -149,15 +144,16 @@ public class ConnectFailureCleanupTest
         return unregistered;
     }
 
+    @FieldDefaults(level = AccessLevel.PRIVATE)
     private static final class FailingSerialChannel extends SerialCommChannel
     {
-        private final IOException failure;
-        private final ChannelConfig config = new DefaultChannelConfig(this);
+        final Throwable failure;
+        final ChannelConfig config = new DefaultChannelConfig(this);
         private volatile boolean resourceOpen;
-        private final AtomicInteger connectAttempts = new AtomicInteger();
-        private final AtomicInteger closeCount = new AtomicInteger();
+        final AtomicInteger connectAttempts = new AtomicInteger();
+        final AtomicInteger closeCount = new AtomicInteger();
 
-        private FailingSerialChannel(IOException failure)
+        private FailingSerialChannel(Throwable failure)
         {
             this.failure = failure;
         }
@@ -169,7 +165,8 @@ public class ConnectFailureCleanupTest
         {
             if (connectAttempts.incrementAndGet() == 1) {
                 resourceOpen = true;
-                throw failure;
+                if (failure instanceof Error error) throw error;
+                throw (IOException) failure;
             }
             resourceOpen = true;
         }
@@ -186,34 +183,4 @@ public class ConnectFailureCleanupTest
         }
     }
 
-    private static final class FailingBluetoothChannel extends BtChannel
-    {
-        private final IOException failure;
-        private volatile boolean resourceOpen;
-        private final AtomicInteger connectAttempts = new AtomicInteger();
-        private final AtomicInteger closeCount = new AtomicInteger();
-
-        private FailingBluetoothChannel(IOException failure)
-        {
-            this.failure = failure;
-        }
-
-        @Override
-        protected void doConnect(SocketAddress remoteAddress, SocketAddress localAddress) throws Exception
-        {
-            if (connectAttempts.incrementAndGet() == 1) {
-                resourceOpen = true;
-                throw failure;
-            }
-            resourceOpen = true;
-        }
-
-        @Override
-        protected void doClose() throws Exception
-        {
-            closeCount.incrementAndGet();
-            resourceOpen = false;
-            super.doClose();
-        }
-    }
 }

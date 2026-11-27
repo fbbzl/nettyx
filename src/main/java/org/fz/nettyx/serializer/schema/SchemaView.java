@@ -6,8 +6,8 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.exception.SerializeException;
+import org.objectweb.asm.Type;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +15,7 @@ import java.util.Map;
 
 /**
  * An immutable, zero-copy view over a fixed-length schema.
+ * Typed getters require the matching decoded field type.
  * The caller must keep the source buffer valid and unchanged while using the view.
  *
  * @author fengbinbin
@@ -40,12 +41,12 @@ public final class SchemaView
         this.schema       = serializer.getSchema();
         this.source       = source;
         this.byteLength   = byteLength;
-        this.fieldIndexes = new HashMap<>();
         List<Schema.SchemaField> fields = schema.fields();
+        this.fieldIndexes = HashMap.newHashMap(fields.size());
         this.fieldOffsets = new int[fields.size()];
         int offset = startIndex;
         for (int i = 0; i < fields.size(); i++) {
-            this.fieldIndexes.putIfAbsent(fields.get(i).name(), i);
+            this.fieldIndexes.put(fields.get(i).name(), i);
             this.fieldOffsets[i] = offset;
             int fieldSize = context.fixedFieldSizeOf(fields.get(i));
             if (fieldSize < 0)
@@ -56,62 +57,74 @@ public final class SchemaView
 
     public byte getByte(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "byte", Schema.SchemaField.Kind.BASIC);
-        return (byte) requireInteger(fieldIndex, fieldName, "byte", Byte.MIN_VALUE, Byte.MAX_VALUE);
+        String expectedType = Type.BYTE_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        Object value = readValue(fieldIndex);
+        if (value instanceof Byte number) return number;
+        throw typeError(fieldName, expectedType, value);
     }
 
     public short getShort(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "short", Schema.SchemaField.Kind.BASIC);
-        return (short) requireInteger(fieldIndex, fieldName, "short", Short.MIN_VALUE, Short.MAX_VALUE);
+        String expectedType = Type.SHORT_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        Object value = readValue(fieldIndex);
+        if (value instanceof Short number) return number;
+        throw typeError(fieldName, expectedType, value);
     }
 
     public int getInt(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "int", Schema.SchemaField.Kind.BASIC);
-        return (int) requireInteger(fieldIndex, fieldName, "int", Integer.MIN_VALUE, Integer.MAX_VALUE);
+        String expectedType = Type.INT_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        Object value = readValue(fieldIndex);
+        if (value instanceof Integer number) return number;
+        throw typeError(fieldName, expectedType, value);
     }
 
     public long getLong(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "long", Schema.SchemaField.Kind.BASIC);
-        return requireInteger(fieldIndex, fieldName, "long", Long.MIN_VALUE, Long.MAX_VALUE);
+        String expectedType = Type.LONG_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        Object value = readValue(fieldIndex);
+        if (value instanceof Long number) return number;
+        throw typeError(fieldName, expectedType, value);
+    }
+
+    public BigInteger getBigInteger(String fieldName)
+    {
+        String expectedType = BigInteger.class.getTypeName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        Object value = readValue(fieldIndex);
+        if (value instanceof BigInteger number) return number;
+        throw typeError(fieldName, expectedType, value);
     }
 
     public float getFloat(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "float", Schema.SchemaField.Kind.BASIC);
+        String expectedType = Type.FLOAT_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
         Object value = readValue(fieldIndex);
         if (value instanceof Float number) return number;
-        if (value instanceof Double) throw typeError(fieldName, "float", value);
-
-        BigInteger integer = requireIntegralValue(fieldName, "float", value);
-        float converted = integer.floatValue();
-        if (!Float.isFinite(converted) || !integer.equals(decimalValue(converted)))
-            throw typeError(fieldName, "float", value);
-        return converted;
+        throw typeError(fieldName, expectedType, value);
     }
 
     public double getDouble(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "double", Schema.SchemaField.Kind.BASIC);
+        String expectedType = Type.DOUBLE_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
         Object value = readValue(fieldIndex);
         if (value instanceof Double number) return number;
-        if (value instanceof Float number) return number.doubleValue();
-
-        BigInteger integer = requireIntegralValue(fieldName, "double", value);
-        double converted = integer.doubleValue();
-        if (!Double.isFinite(converted) || !integer.equals(decimalValue(converted)))
-            throw typeError(fieldName, "double", value);
-        return converted;
+        throw typeError(fieldName, expectedType, value);
     }
 
     public boolean getBoolean(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "boolean", Schema.SchemaField.Kind.BASIC);
+        String expectedType = Type.BOOLEAN_TYPE.getClassName();
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
         Object value = readValue(fieldIndex);
         if (value instanceof Boolean bool) return bool;
-        throw typeError(fieldName, "boolean", value);
+        throw typeError(fieldName, expectedType, value);
     }
 
     public String getString(String fieldName)
@@ -126,10 +139,11 @@ public final class SchemaView
         return (byte[]) readValue(fieldIndex);
     }
 
-    public List<?> getList(String fieldName)
+    @SuppressWarnings("unchecked")
+    public List<Object> getList(String fieldName)
     {
         int fieldIndex = requireKind(fieldName, "List", Schema.SchemaField.Kind.ARRAY);
-        return (List<?>) readValue(fieldIndex);
+        return (List<Object>) readValue(fieldIndex);
     }
 
     @SuppressWarnings("unchecked")
@@ -137,24 +151,6 @@ public final class SchemaView
     {
         int fieldIndex = requireKind(fieldName, "Map<String, Object>", Schema.SchemaField.Kind.SCHEMA);
         return (Map<String, Object>) readValue(fieldIndex);
-    }
-
-    private long requireInteger(int fieldIndex, String fieldName, String expectedType, long minimum, long maximum)
-    {
-        Object value = readValue(fieldIndex);
-        BigInteger integer = requireIntegralValue(fieldName, expectedType, value);
-        if (integer.compareTo(BigInteger.valueOf(minimum)) < 0
-            || integer.compareTo(BigInteger.valueOf(maximum)) > 0)
-            throw typeError(fieldName, expectedType, value);
-        return integer.longValue();
-    }
-
-    private BigInteger requireIntegralValue(String fieldName, String expectedType, Object value)
-    {
-        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long)
-            return BigInteger.valueOf(((Number) value).longValue());
-        if (value instanceof BigInteger integer) return integer;
-        throw typeError(fieldName, expectedType, value);
     }
 
     private Object readValue(int fieldIndex)
@@ -191,26 +187,6 @@ public final class SchemaView
         if (value == MissingField.INSTANCE) return "missing";
         if (value == null) return "null";
         return value.getClass().getTypeName();
-    }
-
-    private static BigInteger decimalValue(float value)
-    {
-        try {
-            return BigDecimal.valueOf(value).toBigIntegerExact();
-        }
-        catch (ArithmeticException error) {
-            return null;
-        }
-    }
-
-    private static BigInteger decimalValue(double value)
-    {
-        try {
-            return BigDecimal.valueOf(value).toBigIntegerExact();
-        }
-        catch (ArithmeticException error) {
-            return null;
-        }
     }
 
     /**

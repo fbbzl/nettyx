@@ -58,13 +58,13 @@ public class TestSingleJsc extends SingleJscChannelTemplate {
 
                 })
                 .whenCancelled((l, cf) -> log.info("cancel"))
-                .whenFailure(redo(testSingleJsc::connect, 2, TimeUnit.MILLISECONDS, 3, (l, c) -> {
+                .whenFailure(redo(() -> testSingleJsc.connect(true), 2, TimeUnit.MILLISECONDS, 3, (l, c) -> {
 
                     c.cause().printStackTrace();
                 }))
                 .whenDone((l, cf) -> log.info("done"));
 
-        testSingleJsc.connect().addListener(listener);
+        testSingleJsc.connect(true).addListener(listener);
 
         // send msg
         testSingleJsc.write("this is msg from 5 write");

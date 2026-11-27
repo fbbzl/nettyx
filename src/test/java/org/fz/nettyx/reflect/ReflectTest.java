@@ -84,7 +84,7 @@ public class ReflectTest {
     }
 
     @Test
-    public void testReflect() throws Throwable {
+    public void testReflect() {
 
        // Order fast1 = (Order) fastConstructor.newInstance();
         Order order = new Order();

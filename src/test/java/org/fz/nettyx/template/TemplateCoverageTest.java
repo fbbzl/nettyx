@@ -7,11 +7,14 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.EventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.channel.DefaultEventLoopGroup;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.bootstrap.Bootstrap;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.junit.Test;
 
 import java.util.List;
@@ -69,7 +72,7 @@ public class TemplateCoverageTest
             ChannelPromise promise = template.failurePromise(active, "failure");
             assertTrue(promise.isDone());
             assertFalse(promise.isSuccess());
-            assertThrows(io.netty.channel.ChannelException.class, () -> template.failurePromise(null));
+            assertThrows(io.netty.channel.ChannelException.class, () -> template.failurePromise(null, "failure"));
         }
         finally {
             active.finishAndReleaseAll();
@@ -117,7 +120,7 @@ public class TemplateCoverageTest
     }
 
     @Test
-    public void channelStorageDoesNotExposeMapMutationMethodsOrMutableViews() throws Exception
+    public void channelStorageDoesNotExposeMapMutationMethodsOrMutableViews()
     {
         EmbeddedChannel channel = new EmbeddedChannel();
         AbstractMultiChannelTemplate.ChannelStorage<String> storage =
@@ -196,7 +199,7 @@ public class TemplateCoverageTest
     {
         ProbeMultiTemplate template = new ProbeMultiTemplate(Map.of());
         EmbeddedChannel active = new EmbeddedChannel();
-        NioEventLoopGroup inactiveGroup = new NioEventLoopGroup(1);
+        EventLoopGroup inactiveGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         NioSocketChannel unregistered = new NioSocketChannel();
         NioSocketChannel inactive = new NioSocketChannel();
         inactiveGroup.next().register(inactive).syncUninterruptibly();
@@ -546,9 +549,10 @@ public class TemplateCoverageTest
      * @version 1.0
      * @since 2026-09-14
      */
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     private static final class ProbeSingleTemplate extends AbstractSingleChannelTemplate<SocketAddress, EmbeddedChannel, ChannelConfig>
     {
-        private final CyclicBarrier concurrentNullReads;
+        CyclicBarrier concurrentNullReads;
 
         ProbeSingleTemplate() { this(null); }
         ProbeSingleTemplate(CyclicBarrier concurrentNullReads) {
@@ -571,7 +575,7 @@ public class TemplateCoverageTest
             return super.isActive(channel);
         }
         void put(EmbeddedChannel c) { storeChannel(c); }
-        EmbeddedChannel current() { return channel; }
+        EmbeddedChannel current() { return getChannel(); }
         void closeDirect() { closeChannelDirectly(); }
         void closeGracefully() { closeChannelGracefully(); }
         void closeGracefully(ChannelPromise p) { closeChannelGracefully(p); }
@@ -611,7 +615,7 @@ public class TemplateCoverageTest
             super(new java.net.InetSocketAddress("127.0.0.1", 1));
         }
 
-        @Override protected EventLoopGroup newEventLoopGroup() { return new NioEventLoopGroup(1); }
+        @Override protected EventLoopGroup newEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
         @Override protected ChannelInitializer<ObservedSocketChannel> channelInitializer() {
             return new ChannelInitializer<>() { @Override protected void initChannel(ObservedSocketChannel channel) { } };
         }
@@ -633,7 +637,7 @@ public class TemplateCoverageTest
             super(Map.of("one", new java.net.InetSocketAddress("127.0.0.1", 1)));
         }
 
-        @Override protected EventLoopGroup newEventLoopGroup() { return new NioEventLoopGroup(1); }
+        @Override protected EventLoopGroup newEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
         @Override protected ChannelInitializer<ObservedSocketChannel> channelInitializer() {
             return new ChannelInitializer<>() { @Override protected void initChannel(ObservedSocketChannel channel) { } };
         }

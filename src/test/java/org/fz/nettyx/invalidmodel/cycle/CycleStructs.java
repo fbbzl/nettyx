@@ -1,9 +1,11 @@
 package org.fz.nettyx.invalidmodel.cycle;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 
 /**
  * Groups struct dependency graphs for cycle and registration validation.
@@ -223,7 +225,7 @@ public final class CycleStructs {
     @Data
     @Struct(endian = Struct.Endian.BE)
     public static class MissingDefinitionLeaf {
-        private cint value;
+        private CInt value;
     }
 
     /**
@@ -279,6 +281,145 @@ public final class CycleStructs {
     @Data
     @Struct(endian = Struct.Endian.BE)
     public static class AcyclicLeaf {
-        private cint value;
+        private CInt value;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class NestedGenericBox {
+        private GenericBox<GenericBox<CInt>> box;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class NestedGenericBridge {
+        private GenericBox<GenericBridge<CInt>> box;
+    }
+
+    @Struct(endian = Struct.Endian.BE)
+    public static class GenericBridge<T> extends GenericBox<GenericBox<T>> {}
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class PhantomOwner {
+        private Phantom<PhantomOwner> phantom;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class Phantom<T> {
+        private CInt value;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class ExpandingGeneric<T> {
+        private ExpandingGeneric<GenericBox<T>> next;
+    }
+
+    // Sorts before AliasParent and AliasSubclass so validation follows the concrete binding first.
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class AliasCycleRoot {
+        private AliasParent<AcyclicLeaf> parent;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class AliasParent<T> {
+        private AliasSubclass<T> child;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class AliasSubclass<U> extends AliasParent<U> {
+        private U value;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class FlexibleTail {
+        @ToArray(flexible = true)
+        private CChar[] payload;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class FlexibleMiddle extends FlexibleTail {
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class FlexibleGrandchild extends FlexibleMiddle {
+        @ToArray(flexible = true)
+        private CChar[] extraPayload;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class EmptyStructParent {
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class FirstFlexibleSibling extends EmptyStructParent {
+        @ToArray(flexible = true)
+        private CChar[] firstPayload;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class SecondFlexibleSibling extends EmptyStructParent {
+        @ToArray(flexible = true)
+        private CChar[] secondPayload;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class HeaderBeforeInheritedTail extends FlexibleTail {
+        private CChar header;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class Checksum {
+        private CChar checksum;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @Struct(endian = Struct.Endian.BE)
+    public static class NestedTailBeforeInheritedChecksum extends Checksum {
+        private FlexibleTail child;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class FixedArrayOfVariableStruct {
+        @ToArray(length = 0)
+        private FlexibleTail[] skipped;
+        private CChar header;
+        @ToArray(length = 1)
+        private FlexibleTail[] tail;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class RepeatedVariableStructs {
+        @ToArray(length = 2)
+        private FlexibleTail[] tail;
+    }
+
+    @Data
+    @Struct(endian = Struct.Endian.BE)
+    public static class FlexibleArrayOfVariableStructs {
+        @ToArray(flexible = true)
+        private FlexibleTail[] tail;
     }
 }

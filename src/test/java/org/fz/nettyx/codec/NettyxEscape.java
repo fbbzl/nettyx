@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.TimeUnit;
 
-import static cn.hutool.core.util.ArrayUtil.isEmpty;
 import static io.netty.buffer.ByteBufUtil.getBytes;
 
 
@@ -62,7 +61,7 @@ public class NettyxEscape {
 
     static ByteBuf doEscape(ByteBuf msgBuf, Map<byte[], byte[]> map)
     {
-        if (isEmpty(map)) return msgBuf;
+        if (map.isEmpty()) return msgBuf;
 
         final ByteBuf escaped = Unpooled.buffer();
         while (msgBuf.readableBytes() > 0) {

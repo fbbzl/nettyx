@@ -2,6 +2,6 @@
 <!DOCTYPE structs PUBLIC "-//fbbzl//DTD Nettyx Struct Config 1.0//EN" "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd">
 <structs namespace="invalid">
     <struct name="BadCharset" endian="BE">
-        <field name="id" type="cint" charset="GBK"/>
+        <field name="id" type="CInt" charset="GBK"/>
     </struct>
 </structs>

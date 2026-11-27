@@ -9,7 +9,7 @@
 
 <p align="center">
   <b>🚀 Ultra-lightweight Netty framework</b><br>
-  <sub>Lightweight, fast, and ready for production — for TCP, Serial, and Bluetooth</sub>
+  <sub>Lightweight, fast, and ready for production — for TCP and Serial</sub>
 </p>
 
 ---
@@ -19,10 +19,9 @@
 | | Feature | Description |
 |---|---------|-------------|
 | ⚡ | **Lightweight** | Ultra-thin wrapper over Netty 4.2.x, zero extra overhead |
-| 🔌 | **Multi-Protocol** | TCP · Serial (Rxtx/Jsc) · Bluetooth — unified template API |
+| 🔌 | **Multi-Protocol** | TCP · Serial (Rxtx/Jsc) — unified template API |
 | 🧩 | **Struct Serializer** | Declarative binary protocol — annotate your POJO, done |
 | 🔧 | **Function-first** | Functional handlers, interceptors, heartbeats — less boilerplate |
-| 📡 | **Bluetooth Ready** | OIO-based Bluetooth server/client for embedded devices |
 
 ---
 
@@ -32,30 +31,37 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.33</version>
+    <version>2.6.36</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.29'
+implementation 'io.github.fbbzl:nettyx:2.6.36'
 ```
 
 ---
 
 ## 🧭 Quick Start
 
-### TCP Server — 3 lines
+### TCP Server
+
+This example uses the generic server template from the current source tree.
 
 ```java
-ServerTemplate server = new ServerTemplate(8080) {
+ServerTemplate<NioSocketChannel> server = new ServerTemplate<>(8080) {
     @Override
     protected ChannelInitializer<NioSocketChannel> childChannelInitializer() {
-        return ch -> ch.pipeline().addLast(new ChannelInboundHandlerAdapter() {
+        return new ChannelInitializer<>() {
             @Override
-            public void channelRead(ChannelHandlerContext ctx, Object msg) {
-                ctx.writeAndFlush(Unpooled.wrappedBuffer("Hello\n".getBytes()));
+            protected void initChannel(NioSocketChannel ch) {
+                ch.pipeline().addLast(new SimpleChannelInboundHandler<ByteBuf>() {
+                    @Override
+                    protected void channelRead0(ChannelHandlerContext ctx, ByteBuf msg) {
+                        ctx.writeAndFlush(Unpooled.copiedBuffer("Hello\n", StandardCharsets.UTF_8));
+                    }
+                });
             }
-        });
+        };
     }
 };
 server.bind();
@@ -86,24 +92,8 @@ SingleRxtxChannelTemplate serial = new SingleRxtxChannelTemplate("COM1") {
         return ch -> ch.pipeline().addLast(new StringCodec());
     }
 };
-serial.connect();
+serial.connect(true);
 serial.writeAndFlush("Hello");
-```
-
-### Bluetooth Server
-
-```java
-BtServerTemplate btServer = new BtServerTemplate("0000110100001000800000805f9b34fb", "MyBtServer") {
-    @Override
-    protected ChannelInitializer<BtAcceptedChannel> childChannelInitializer() {
-        return ch -> ch.pipeline().addLast(new ChannelInboundHandlerAdapter() {
-            @Override
-            public void channelActive(ChannelHandlerContext ctx) {
-                System.out.println("Bt client connected: " + ctx.channel().remoteAddress());
-            }
-        });
-    }
-};
 ```
 
 ---
@@ -113,7 +103,6 @@ BtServerTemplate btServer = new BtServerTemplate("0000110100001000800000805f9b34
 ```
 action                               Functional interfaces & utilities
 channel                              Channel extensions
-  ├── bluetooth                      Bluetooth OIO (client/server)
   ├── enhanced                       Optimized OIO byte stream
   └── serial                         Rxtx / Jsc serial channels
 codec                                Codecs
@@ -140,10 +129,8 @@ template                             Application templates
   ├── serial/rxtx                    Multi/single Rxtx channel client
   ├── tcp/client                     Multi/single TCP client + server detector
   ├── tcp/server                     TCP server
-  └── bluetooth/server               Bluetooth server
 util                                 Utilities
   ├── Bins                           Binary bit/array tools
-  ├── BtFinder                       Bluetooth device scanner
   ├── CommPorts                      Serial port utility
   ├── EndianKit                      Endian conversion
   ├── HexKit                         Hex encode/decode
@@ -158,7 +145,7 @@ util                                 Utilities
 mvn clean install -DskipTests
 ```
 
-> ℹ️ Tests require hardware (serial ports, Bluetooth adapters). Run with caution.
+> ℹ️ Tests require hardware (serial ports). Run with caution.
 
 ---
 

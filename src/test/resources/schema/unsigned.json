@@ -4,13 +4,13 @@
     {
       "name": "Unsigned",
       "fields": [
-        { "name": "value", "type": "cuint64_t" }
+        { "name": "value", "type": "CuInt64T" }
       ]
     },
     {
       "name": "HugeInteger",
       "fields": [
-        { "name": "value", "type": "cTestHugeInteger" }
+        { "name": "value", "type": "CTestHugeInteger" }
       ]
     }
   ]

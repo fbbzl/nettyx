@@ -2,7 +2,8 @@ package org.fz.nettyx.template.tcp.client;
 
 
 import io.netty.channel.EventLoopGroup;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannelConfig;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import lombok.Getter;
@@ -31,6 +32,6 @@ public abstract class SingleChannelClientTemplate extends AbstractSingleChannelT
 
     @Override
     protected EventLoopGroup newEventLoopGroup() {
-        return new NioEventLoopGroup();
+        return new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
     }
 }

@@ -1,6 +1,8 @@
 package org.fz.nettyx.exception;
 
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.experimental.FieldDefaults;
 
 /**
  * Reports that a buffer has fewer readable bytes than a value requires.
@@ -11,11 +13,12 @@ import lombok.Getter;
  */
 
 @Getter
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class TooLessBytesException extends RuntimeException {
 
-    private final int expectLength;
+    int expectLength;
 
-    private final int provideLength;
+    int provideLength;
 
     public TooLessBytesException(int expectLength, int provideLength)
     {

@@ -12,7 +12,7 @@ import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructFiel
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -49,10 +49,10 @@ public class StructAnnotationCoverageTest {
         ByteBuf input = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 1, 0, 0, 0, 2});
         ByteBuf output = Unpooled.buffer();
         try {
-            cint[] values = (cint[]) handler.doRead(serializer, BasicArrayBean.class, null, field,
-                                                    cint[].class, input, annotation);
+            CInt[] values = (CInt[]) handler.doRead(serializer, BasicArrayBean.class, null, field,
+                                                    CInt[].class, input, annotation);
             assertEquals(2, values.length);
-            handler.doWrite(serializer, BasicArrayBean.class, null, field, cint[].class,
+            handler.doWrite(serializer, BasicArrayBean.class, null, field, CInt[].class,
                             values, output, annotation);
             assertArrayEquals(new byte[]{0, 0, 0, 1, 0, 0, 0, 2}, bytes(output));
 
@@ -68,12 +68,12 @@ public class StructAnnotationCoverageTest {
             output.release();
         }
 
-        assertEquals(cint.class, ToArray.ToArrayHandler.getComponentType(BasicArrayBean.class, cint[].class));
+        assertEquals(CInt.class, ToArray.ToArrayHandler.getComponentType(BasicArrayBean.class, CInt[].class));
         assertNull(ToArray.ToArrayHandler.getComponentType(BasicArrayBean.class, String.class));
         Field genericField = FlexibleGenericBasicArrayBean.class.getDeclaredField("values");
         GenericArrayType genericArray = (GenericArrayType) genericField.getGenericType();
-        Type root = new TypeReference<FlexibleGenericBasicArrayBean<cint>>() {}.getType();
-        assertEquals(cint.class, ToArray.ToArrayHandler.getComponentType(root, genericArray));
+        Type root = new TypeReference<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
+        assertEquals(CInt.class, ToArray.ToArrayHandler.getComponentType(root, genericArray));
         Type unknown = unknownType();
         assertSame(unknown, ToArray.ToArrayHandler.getComponentType(root, unknown));
     }

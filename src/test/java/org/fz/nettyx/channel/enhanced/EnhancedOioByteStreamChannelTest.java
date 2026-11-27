@@ -1,12 +1,17 @@
 package org.fz.nettyx.channel.enhanced;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelConfig;
 import io.netty.channel.DefaultChannelConfig;
+import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.oio.OioEventLoopGroup;
+import lombok.AccessLevel;
+import lombok.experimental.FieldDefaults;
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,7 +37,10 @@ public class EnhancedOioByteStreamChannelTest
     public void readFailureCompletesCloseAndDeregistration() throws Exception
     {
         OioEventLoopGroup group = new OioEventLoopGroup(1);
-        FailingReadChannel channel = new FailingReadChannel();
+        TestStreamChannel channel = new TestStreamChannel(new InputStream() {
+            @Override public int available() { return 1; }
+            @Override public int read() throws IOException { throw new IOException("probe read failure"); }
+        });
         AtomicInteger inactiveEvents = new AtomicInteger();
         AtomicInteger unregisteredEvents = new AtomicInteger();
         CountDownLatch unregistered = new CountDownLatch(1);
@@ -56,7 +64,6 @@ public class EnhancedOioByteStreamChannelTest
         try {
             group.register(channel).sync();
             channel.read();
-            assertTrue(channel.readAttempt.await(5, TimeUnit.SECONDS));
             assertTrue(unregistered.await(5, TimeUnit.SECONDS));
 
             assertFalse(channel.isOpen());
@@ -66,37 +73,60 @@ public class EnhancedOioByteStreamChannelTest
             assertEquals(1, unregisteredEvents.get());
         }
         finally {
-            channel.close().await(5, TimeUnit.SECONDS);
-            group.shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).sync();
+            shutdown(channel, group);
         }
     }
 
-    /**
-     * Simulates a stream read failure and signals when the read is attempted.
-     *
-     * @author fengbinbin
-     * @version 1.0
-     * @since 2026-11-14
-     */
-    private static final class FailingReadChannel extends EnhancedOioByteStreamChannel
+    @Test(timeout = 10_000)
+    public void idlePollsAreBoundedAndResumeWhenDataArrives() throws Exception {
+        AtomicInteger polls = new AtomicInteger();
+        AtomicInteger received = new AtomicInteger(-1);
+        TestStreamChannel channel = new TestStreamChannel(new ByteArrayInputStream(new byte[]{42})) {
+            private long idleSince;
+
+            @Override protected int available() {
+                long now = System.nanoTime();
+                if (idleSince == 0) idleSince = now;
+                if (now - idleSince < TimeUnit.MILLISECONDS.toNanos(100)) {
+                    polls.incrementAndGet();
+                    return 0;
+                }
+                return super.available() > 0 ? 1 : -1;
+            }
+        };
+        channel.pipeline().addLast(new SimpleChannelInboundHandler<ByteBuf>() {
+            @Override protected void channelRead0(ChannelHandlerContext ctx, ByteBuf msg) {
+                received.set(msg.readUnsignedByte());
+            }
+        });
+        OioEventLoopGroup group = new OioEventLoopGroup(1);
+        try {
+            group.register(channel).sync();
+            channel.config().setAutoRead(true);
+            assertTrue("driver disconnect must close the channel", channel.closeFuture().await(3, TimeUnit.SECONDS));
+            assertEquals(42, received.get());
+            assertTrue("idle polls: " + polls, polls.get() > 0 && polls.get() <= 25);
+        } finally {
+            shutdown(channel, group);
+        }
+    }
+
+    private static void shutdown(TestStreamChannel channel, OioEventLoopGroup group) throws InterruptedException {
+        channel.close().await(5, TimeUnit.SECONDS);
+        // A closing OIO channel moves its loop between the group's active and idle collections.
+        channel.eventLoop().shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).sync();
+        group.shutdownGracefully(0, 0, TimeUnit.MILLISECONDS).sync();
+    }
+
+    @FieldDefaults(level = AccessLevel.PRIVATE)
+    private static class TestStreamChannel extends EnhancedOioByteStreamChannel
     {
-        private final ChannelConfig config = new DefaultChannelConfig(this).setAutoRead(false);
-        private final CountDownLatch readAttempt = new CountDownLatch(1);
+        final ChannelConfig config = new DefaultChannelConfig(this).setAutoRead(false);
         private volatile boolean open = true;
 
-        private FailingReadChannel()
+        private TestStreamChannel(InputStream input)
         {
-            activate(new InputStream() {
-                @Override public int available() { return 1; }
-                @Override public int read() throws IOException {
-                    readAttempt.countDown();
-                    throw new IOException("probe read failure");
-                }
-                @Override public int read(byte[] bytes, int offset, int length) throws IOException {
-                    readAttempt.countDown();
-                    throw new IOException("probe read failure");
-                }
-            }, new ByteArrayOutputStream());
+            activate(input, new ByteArrayOutputStream());
         }
 
         @Override public ChannelConfig config() { return config; }

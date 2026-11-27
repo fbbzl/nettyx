@@ -2,8 +2,10 @@ package org.fz.nettyx.channel.serial;
 
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.oio.AbstractOioChannel;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.channel.enhanced.EnhancedOioByteStreamChannel;
 
 import java.io.IOException;
@@ -22,7 +24,7 @@ import java.net.SocketAddress;
  * @since 2024/3/27 14:27
  */
 
-@SuppressWarnings("deprecation")
+@SuppressWarnings({"deprecation", "java:S110"})
 public abstract class SerialCommChannel extends EnhancedOioByteStreamChannel {
 
     protected static final SerialCommAddress LOCAL_ADDRESS = new SerialCommAddress("localhost");
@@ -101,7 +103,9 @@ public abstract class SerialCommChannel extends EnhancedOioByteStreamChannel {
      * @since 2024-07-05
      */
     protected final class SerialCommUnsafe extends AbstractUnsafe {
+        // A driver error can leave the port open, so release it before propagating the error.
         @Override
+        @SuppressWarnings("java:S1181")
         public void connect(
                 final SocketAddress  remoteAddress,
                 final SocketAddress  localAddress,
@@ -115,9 +119,13 @@ public abstract class SerialCommChannel extends EnhancedOioByteStreamChannel {
                 safeSetSuccess(promise);
 
                 if (isActive()) pipeline().fireChannelActive();
-            } catch (Throwable t) {
+            } catch (Exception failure) {
                 close(voidPromise());
-                safeSetFailure(promise, t);
+                safeSetFailure(promise, failure);
+            } catch (Error failure) {
+                close(voidPromise());
+                safeSetFailure(promise, failure);
+                throw failure;
             }
         }
     }
@@ -132,16 +140,19 @@ public abstract class SerialCommChannel extends EnhancedOioByteStreamChannel {
      */
     @ToString
     @RequiredArgsConstructor
+    @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
     public static class SerialCommAddress extends SocketAddress {
 
         @Serial
-        private static final long   serialVersionUID = -870353013039000250L;
-        private final        String value;
+        private static final long serialVersionUID = -870353013039000250L;
+
+        String value;
 
         /**
          * @return The serial port address of the device (e.g. COM1, /dev/ttyUSB0, ...)
          */
-        public String value() {
+        public String value()
+        {
             return value;
         }
 

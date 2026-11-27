@@ -2,15 +2,16 @@ package org.fz.nettyx.serializer.schema.type;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import org.fz.nettyx.coveragebasic.CcharProbe;
 import org.fz.nettyx.coveragebasic.MissingConstructorBasic;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
-import org.fz.nettyx.serializer.basic.c.signed.clong4;
-import org.fz.nettyx.serializer.basic.c.stdint.signed.cint32_t;
-import org.fz.nettyx.serializer.basic.cpp.signed.cppint;
-import org.fz.nettyx.serializer.basic.cpp.signed.cpplong4;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.basic.c.stdint.signed.CInt32T;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppInt;
+import org.fz.nettyx.serializer.basic.cpp.signed.CppLong4;
 import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
@@ -35,7 +36,7 @@ public class BasicTypeResolverIntegerSubtypeTest
 {
 
     private static final List<Class<? extends Basic<?>>> INTEGER_TYPES = List.of(
-            cint.class, clong4.class, cint32_t.class, cppint.class, cpplong4.class);
+            CInt.class, CLong4.class, CInt32T.class, CppInt.class, CppLong4.class);
     private static final int[] VALUES = {Integer.MIN_VALUE, -1, 0, 0x12345678, Integer.MAX_VALUE};
 
     @Test
@@ -64,18 +65,25 @@ public class BasicTypeResolverIntegerSubtypeTest
     }
 
     @Test
-    public void writeOnlyOverrideStillUsesTheCustomType()
+    public void customIntegerReaderUsesTheSubtypeConstructorAndValue()
     {
-        ByteBuf buffer = Unpooled.buffer(1);
+        ByteBuf buffer = Unpooled.buffer(Integer.BYTES);
         try {
-            buffer.writeByte(-2);
-            assertEquals(-2, BasicTypeResolver.valueReaderFor(CustomCint.class).read(buffer, ByteOrder.BIG_ENDIAN));
+            buffer.writeIntLE(7);
+            assertEquals(27, BasicTypeResolver.valueReaderFor(CustomCint.class).read(buffer, ByteOrder.LITTLE_ENDIAN));
+        }
+        finally {
+            buffer.release();
+        }
+    }
 
-            SerializeException error = assertThrows(SerializeException.class,
-                    () -> BasicTypeResolver.valueWriterFor(CustomCint.class).write(buffer, ByteOrder.BIG_ENDIAN, -2));
-            assertEquals("no value constructor found on basic [" + CustomCint.class.getName() + "]", error.getMessage());
-            assertNull(error.getCause());
-            assertEquals(1, buffer.writerIndex());
+    @Test
+    public void customIntegerWriterUsesTheSubtypeConstructor()
+    {
+        ByteBuf buffer = Unpooled.buffer(Integer.BYTES);
+        try {
+            BasicTypeResolver.valueWriterFor(CustomCint.class).write(buffer, ByteOrder.LITTLE_ENDIAN, 7);
+            assertEquals(17, buffer.readIntLE());
         }
         finally {
             buffer.release();
@@ -91,9 +99,15 @@ public class BasicTypeResolverIntegerSubtypeTest
                      readerError.getMessage());
         assertTrue(readerError.getCause() instanceof NoSuchMethodException);
 
+        SerializeException missingValueConstructor = assertThrows(SerializeException.class,
+                () -> BasicTypeResolver.valueBasic(CcharProbe.class, -2));
+        assertEquals("no value constructor found on basic [" + CcharProbe.class.getName() + "]",
+                     missingValueConstructor.getMessage());
+        assertNull(missingValueConstructor.getCause());
+
         SerializeException valueError = assertThrows(SerializeException.class,
-                () -> BasicTypeResolver.valueBasic(cuchar.class, -1));
-        assertEquals("basic [" + cuchar.class.getName() + "] instantiate failed with value [-1]", valueError.getMessage());
+                () -> BasicTypeResolver.valueBasic(CuChar.class, -1));
+        assertEquals("basic [" + CuChar.class.getName() + "] instantiate failed with value [-1]", valueError.getMessage());
         assertTrue(valueError.getCause() instanceof InvocationTargetException);
         assertTrue(valueError.getCause().getCause() instanceof IllegalArgumentException);
     }
@@ -113,29 +127,24 @@ public class BasicTypeResolverIntegerSubtypeTest
         }
     }
 
-    public static final class CustomCint extends cint
+    public static final class CustomCint extends CInt
     {
 
-        public CustomCint(ByteBuf buffer)
+        public CustomCint(Integer value)
         {
-            super((int) buffer.readByte());
+            super(value + 10);
         }
 
         public CustomCint(ByteBuf buffer, ByteOrder byteOrder)
         {
-            this(buffer);
+            super(buffer, byteOrder);
+            value += 10;
         }
 
         @Override
-        public int size()
+        public Integer value()
         {
-            return 1;
-        }
-
-        @Override
-        public void write(ByteBuf buffer, ByteOrder byteOrder)
-        {
-            buffer.writeByte(value());
+            return super.value() + 10;
         }
     }
 }

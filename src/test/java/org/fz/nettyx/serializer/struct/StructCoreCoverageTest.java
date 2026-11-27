@@ -21,14 +21,17 @@ import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
 import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.basic.c.signed.cint;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.lang.annotation.Annotation;
-import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Proxy;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.nio.ByteBuffer;
@@ -60,7 +63,7 @@ public class StructCoreCoverageTest {
 
     @Test
     public void publicEntryPointsSupportClassAndParameterizedRoots() {
-        TypeReference<GenericBox<cint>> reference = new TypeReference<>() {};
+        TypeReference<GenericBox<CInt>> reference = new TypeReference<>() {};
         StructSerializer parameterized = new StructSerializer(reference);
         assertEquals(reference.getType(), parameterized.getType());
         assertEquals(AccessorBean.class, new StructSerializer(AccessorBean.class).getType());
@@ -71,15 +74,15 @@ public class StructCoreCoverageTest {
         ByteBuf genericInput = Unpooled.wrappedBuffer(nativeSeven);
         try {
             AccessorBean bean = new AccessorBean();
-            bean.setValue(new cint(42));
+            bean.setValue(new CInt(42));
             StructSerializer.toByteBuf(bean, classOutput);
             assertArrayEquals(new byte[]{0, 0, 0, 42}, bytes(classOutput));
 
-            GenericBox<cint> box = new GenericBox<>();
-            box.setValue(new cint(7));
+            GenericBox<CInt> box = new GenericBox<>();
+            box.setValue(new CInt(7));
             StructSerializer.toByteBuf(reference, box, genericOutput);
             assertArrayEquals(nativeSeven, bytes(genericOutput));
-            assertEquals(Integer.valueOf(7), StructSerializer.<GenericBox<cint>>toStruct(reference, genericInput).getValue().value());
+            assertEquals(Integer.valueOf(7), StructSerializer.<GenericBox<CInt>>toStruct(reference, genericInput).getValue().value());
 
             assertThrows(SerializeException.class,
                          () -> StructSerializer.toByteBuf(AccessorBean.class, null, classOutput));
@@ -100,7 +103,7 @@ public class StructCoreCoverageTest {
         ByteBuf structInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 3});
         ByteBuf output = Unpooled.buffer();
         try {
-            cint[] basics = serializer.readArray(cint.class, ByteOrder.BIG_ENDIAN, input, 2, false);
+            CInt[] basics = serializer.readArray(CInt.class, ByteOrder.BIG_ENDIAN, input, 2, false);
             assertEquals(Integer.valueOf(1), basics[0].value());
             assertEquals(Integer.valueOf(2), basics[1].value());
 
@@ -110,7 +113,7 @@ public class StructCoreCoverageTest {
             assertThrows(TypeJudgmentException.class,
                          () -> serializer.readArray(String.class, ByteOrder.BIG_ENDIAN, Unpooled.EMPTY_BUFFER, 0, false));
 
-            serializer.writeArray(new cint[]{new cint(4)}, cint.class, 1, output, false, ByteOrder.BIG_ENDIAN);
+            serializer.writeArray(new CInt[]{new CInt(4)}, CInt.class, 1, output, false, ByteOrder.BIG_ENDIAN);
             BigEndianLeaf leaf = leaf(5);
             serializer.writeArray(new BigEndianLeaf[]{leaf}, BigEndianLeaf.class, 1, output, false, ByteOrder.BIG_ENDIAN);
             assertThrows(TypeJudgmentException.class,
@@ -129,12 +132,12 @@ public class StructCoreCoverageTest {
         StructSerializer serializer = new StructSerializer(AccessorBean.class);
         ByteBuf output = Unpooled.buffer();
         try {
-            serializer.writeBasic(new cint((Integer) null), ByteOrder.BIG_ENDIAN, output);
+            serializer.writeBasic(new CInt((Integer) null), ByteOrder.BIG_ENDIAN, output);
             serializer.writeBasicArray(null, 4, 2, output, false, ByteOrder.BIG_ENDIAN);
             serializer.writeBasicArray(null, 4, 99, output, true, ByteOrder.BIG_ENDIAN);
-            serializer.writeBasicArray(new cint[]{null, new cint((Integer) null), new cint(3)},
+            serializer.writeBasicArray(new CInt[]{null, new CInt((Integer) null), new CInt(3)},
                                        4, 4, output, false, ByteOrder.BIG_ENDIAN);
-            serializer.writeBasicArray(new cint[]{new cint(4)}, 4, 99, output, true, ByteOrder.BIG_ENDIAN);
+            serializer.writeBasicArray(new CInt[]{new CInt(4)}, 4, 99, output, true, ByteOrder.BIG_ENDIAN);
 
             serializer.writeStructArray(null, BigEndianLeaf.class, 1, output, false);
             serializer.writeStructArray(null, BigEndianLeaf.class, 99, output, true);
@@ -162,22 +165,56 @@ public class StructCoreCoverageTest {
     }
 
     @Test
+    public void fixedLengthStructArrayPadsAnEmptyInput()
+    {
+        StructSerializer serializer = new StructSerializer(AccessorBean.class);
+        ByteBuf output = Unpooled.buffer();
+        try {
+            serializer.writeStructArray(new BigEndianLeaf[0], BigEndianLeaf.class, 2, output, false);
+            assertArrayEquals(new byte[2 * Integer.BYTES], bytes(output));
+        }
+        finally {
+            output.release();
+        }
+    }
+
+    @Test
+    public void structConstructionFailurePreservesCause() throws Exception
+    {
+        IllegalStateException failure = new IllegalStateException("constructor failure");
+        StructAccessor accessor = (StructAccessor) Proxy.newProxyInstance(
+                StructAccessor.class.getClassLoader(), new Class<?>[]{StructAccessor.class},
+                (proxy, method, args) -> { throw failure; });
+        Method constructor = StructSerializer.class.getDeclaredMethod("newStruct", Type.class, StructAccessor.class);
+        constructor.setAccessible(true);
+
+        InvocationTargetException invocation = assertThrows(InvocationTargetException.class,
+                () -> constructor.invoke(null, BigEndianLeaf.class, accessor));
+        assertTrue(invocation.getCause() instanceof SerializeException);
+        SerializeException error = (SerializeException) invocation.getCause();
+        assertTrue(error.getMessage().contains(BigEndianLeaf.class.getName()));
+        assertSame(failure, error.getCause());
+    }
+
+    @Test
     public void typeJudgmentResolvesClassesParameterizedTypesAndVariables() throws Exception {
-        Type basicRoot = new TypeReference<GenericBox<cint>>() {}.getType();
+        Type basicRoot = new TypeReference<GenericBox<CInt>>() {}.getType();
         Type structRoot = new TypeReference<GenericBox<BigEndianLeaf>>() {}.getType();
         TypeVariable<?> variable = GenericBox.class.getTypeParameters()[0];
 
         StructSerializer basicSerializer = new StructSerializer(basicRoot);
-        assertTrue(basicSerializer.isBasic(cint.class));
+        assertTrue(basicSerializer.isBasic(CInt.class));
         assertFalse(basicSerializer.isBasic(Basic.class));
         assertFalse(basicSerializer.isBasic(String.class));
         assertTrue(basicSerializer.isBasic(variable));
+        assertFalse(basicSerializer.isStruct(variable));
         assertFalse(basicSerializer.isBasic(unknownType()));
 
         StructSerializer structSerializer = new StructSerializer(structRoot);
         assertTrue(structSerializer.isStruct(BigEndianLeaf.class));
         assertTrue(structSerializer.isStruct(structRoot));
         assertTrue(structSerializer.isStruct(variable));
+        assertFalse(structSerializer.isBasic(variable));
         assertFalse(structSerializer.isStruct(String.class));
         assertFalse(structSerializer.isStruct(unknownType()));
 
@@ -191,14 +228,14 @@ public class StructCoreCoverageTest {
 
     @Test
     public void serializerCoversLookupConstructionFieldAndArraySemantics() throws Exception {
-        ParameterizedType parameterizedCint = parameterized(cint.class);
-        assertEquals(4, StructContext.getBasicSize(cint.class));
+        ParameterizedType parameterizedCint = parameterized(CInt.class);
+        assertEquals(4, StructContext.getBasicSize(CInt.class));
         assertEquals(4, StructContext.getBasicSize(parameterizedCint));
         assertThrows(SerializeException.class, () -> StructContext.getBasicSize(String.class));
         assertEquals(ByteOrder.nativeOrder(), Struct.Endian.getByteOrder(Unannotated.class));
         assertEquals(ByteOrder.BIG_ENDIAN, Struct.Endian.getByteOrder(BigEndianLeaf.class));
 
-        assertEquals(cint[].class, ToArray.ToArrayHandler.newArray(cint.class, 2).getClass());
+        assertEquals(CInt[].class, ToArray.ToArrayHandler.newArray(CInt.class, 2).getClass());
         assertEquals(GenericBox[].class, ToArray.ToArrayHandler.newArray(parameterized(GenericBox.class), 1).getClass());
         assertEquals(Object[].class, ToArray.ToArrayHandler.newArray(unknownType(), 0).getClass());
         assertThrows(SerializeException.class, () -> StructSerializer.newStruct(String.class));
@@ -211,20 +248,20 @@ public class StructCoreCoverageTest {
         assertTrue(StructField.isIgnore(FieldKinds.class.getDeclaredField("ignored")));
         assertTrue(StructField.isIgnore(FieldKinds.class.getDeclaredField("transientValue")));
 
-        BiFunction<ByteBuf, ByteOrder, ?> original = StructContext.BASIC_CONSTRUCTOR_CACHE.get(cint.class);
+        BiFunction<ByteBuf, ByteOrder, ?> original = StructContext.BASIC_CONSTRUCTOR_CACHE.get(CInt.class);
         try {
-            StructContext.BASIC_CONSTRUCTOR_CACHE.put(cint.class,
+            StructContext.BASIC_CONSTRUCTOR_CACHE.put(CInt.class,
                                                       (buf, order) -> { throw new RuntimeException(new TooLessBytesException(4, buf.readableBytes())); });
             assertThrows(TooLessBytesException.class,
-                         () -> StructSerializer.newBasic(cint.class, ByteOrder.BIG_ENDIAN, Unpooled.EMPTY_BUFFER));
+                         () -> StructSerializer.newBasic(CInt.class, ByteOrder.BIG_ENDIAN, Unpooled.EMPTY_BUFFER));
 
-            StructContext.BASIC_CONSTRUCTOR_CACHE.put(cint.class,
+            StructContext.BASIC_CONSTRUCTOR_CACHE.put(CInt.class,
                                                       (buf, order) -> { throw new IllegalStateException("constructor failure"); });
             assertThrows(SerializeException.class,
-                         () -> StructSerializer.newBasic(cint.class, ByteOrder.BIG_ENDIAN, Unpooled.EMPTY_BUFFER));
+                         () -> StructSerializer.newBasic(CInt.class, ByteOrder.BIG_ENDIAN, Unpooled.EMPTY_BUFFER));
         }
         finally {
-            StructContext.BASIC_CONSTRUCTOR_CACHE.put(cint.class, original);
+            StructContext.BASIC_CONSTRUCTOR_CACHE.put(CInt.class, original);
         }
     }
 
@@ -241,16 +278,16 @@ public class StructCoreCoverageTest {
         ByteBuf structInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 9});
         ByteBuf output = Unpooled.buffer();
         try {
-            assertEquals(Integer.valueOf(8), ((cint) handler.doRead(serializer, AccessorBean.class, null,
-                    basicField, cint.class, basicInput, null)).value());
+            assertEquals(Integer.valueOf(8), ((CInt) handler.doRead(serializer, AccessorBean.class, null,
+                    basicField, CInt.class, basicInput, null)).value());
             assertEquals(Integer.valueOf(9), ((BigEndianLeaf) handler.doRead(serializer, ConcreteStructHolder.class,
                     null, structField, BigEndianLeaf.class, structInput, null)).getValue().value());
             assertThrows(TypeJudgmentException.class,
                          () -> handler.doRead(serializer, AccessorBean.class, null, basicField,
                                               String.class, Unpooled.EMPTY_BUFFER, null));
 
-            handler.doWrite(serializer, AccessorBean.class, null, basicField, cint.class, new cint(10), output, null);
-            handler.doWrite(serializer, AccessorBean.class, null, basicField, cint.class, null, output, null);
+            handler.doWrite(serializer, AccessorBean.class, null, basicField, CInt.class, new CInt(10), output, null);
+            handler.doWrite(serializer, AccessorBean.class, null, basicField, CInt.class, null, output, null);
             handler.doWrite(serializer, ConcreteStructHolder.class, null, structField,
                             BigEndianLeaf.class, leaf(11), output, null);
             handler.doWrite(serializer, ConcreteStructHolder.class, null, structField,
@@ -341,7 +378,7 @@ public class StructCoreCoverageTest {
         assertThrows(TypeJudgmentException.class, () -> generic.type(String.class));
         Type unrelatedParameterized = new TypeReference<List<String>>() {}.getType();
         assertThrows(TypeJudgmentException.class, () -> generic.type(unrelatedParameterized));
-        Type unrelatedClassHierarchy = new TypeReference<GenericPair<cint, cint>>() {}.getType();
+        Type unrelatedClassHierarchy = new TypeReference<GenericPair<CInt, CInt>>() {}.getType();
         assertThrows(TypeJudgmentException.class, () -> generic.type(unrelatedClassHierarchy));
         assertThrows(TypeJudgmentException.class, () -> generic.type(unknownType()));
 
@@ -359,7 +396,7 @@ public class StructCoreCoverageTest {
 
     private static BigEndianLeaf leaf(int value) {
         BigEndianLeaf leaf = new BigEndianLeaf();
-        leaf.setValue(new cint(value));
+        leaf.setValue(new CInt(value));
         return leaf;
     }
 
@@ -530,9 +567,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class StaticGetterBean {
-        private cint value;
-        public static cint getValue() { return null; }
-        public void setValue(cint value) { this.value = value; }
+        private CInt value;
+        public static CInt getValue() { return null; }
+        public void setValue(CInt value) { this.value = value; }
     }
 
     /**
@@ -543,9 +580,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class WrongGetterBean {
-        private cint value;
+        private CInt value;
         public String getValue() { return ""; }
-        public void setValue(cint value) { this.value = value; }
+        public void setValue(CInt value) { this.value = value; }
     }
 
     /**
@@ -556,9 +593,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class StaticSetterBean {
-        private cint value;
-        public cint getValue() { return value; }
-        public static void setValue(cint value) { }
+        private CInt value;
+        public CInt getValue() { return value; }
+        public static void setValue(CInt value) { }
     }
 
     /**
@@ -569,9 +606,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class PrivateGetterBean {
-        private cint value;
-        private cint getValue() { return value; }
-        public void setValue(cint value) { this.value = value; }
+        private CInt value;
+        private CInt getValue() { return value; }
+        public void setValue(CInt value) { this.value = value; }
     }
 
     /**
@@ -582,9 +619,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class PrivateSetterBean {
-        private cint value;
-        public cint getValue() { return value; }
-        private void setValue(cint value) { this.value = value; }
+        private CInt value;
+        public CInt getValue() { return value; }
+        private void setValue(CInt value) { this.value = value; }
     }
 
     /**
@@ -595,9 +632,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class NonVoidSetterBean {
-        private cint value;
-        public cint getValue() { return value; }
-        public cint setValue(cint value) { return this.value = value; }
+        private CInt value;
+        public CInt getValue() { return value; }
+        public CInt setValue(CInt value) { return this.value = value; }
     }
 
     /**
@@ -608,9 +645,9 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class MultiParameterSetterBean {
-        private cint value;
-        public cint getValue() { return value; }
-        public void setValue(cint value, int ignored) { this.value = value; }
+        private CInt value;
+        public CInt getValue() { return value; }
+        public void setValue(CInt value, int ignored) { this.value = value; }
     }
 
     /**
@@ -623,6 +660,6 @@ public class StructCoreCoverageTest {
     public static class SubtypeSetterBean {
         private Basic value;
         public Basic getValue() { return value; }
-        public void setValue(cint value) { this.value = value; }
+        public void setValue(CInt value) { this.value = value; }
     }
 }

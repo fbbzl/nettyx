@@ -4,15 +4,15 @@ import cn.hutool.core.lang.ClassScanner;
 import cn.hutool.core.util.ClassUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import org.fz.nettyx.serializer.basic.c.signed.cchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuchar;
-import org.fz.nettyx.serializer.basic.c.unsigned.cuint;
-import org.fz.nettyx.serializer.basic.c.unsigned.cushort;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppchar16_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppchar32_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppchar8_t;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.cppuchar;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.cuint8_t;
+import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar16T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar32T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar8T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuChar;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt8T;
 import org.junit.Test;
 
 import java.lang.reflect.Constructor;
@@ -98,32 +98,32 @@ public class AllBasicTypesTest {
 
     @Test
     public void unsignedBasicTypesRejectInvalidConstructionAndWriteRanges() {
-        assertThrows(IllegalArgumentException.class, () -> new cushort(null));
-        assertThrows(IllegalArgumentException.class, () -> new cushort(-1));
-        assertWriteRejected(new cushort(65536));
-        cushort invalidShort = new cushort(1);
+        assertThrows(IllegalArgumentException.class, () -> new CuShort(null));
+        assertThrows(IllegalArgumentException.class, () -> new CuShort(-1));
+        assertWriteRejected(new CuShort(65536));
+        CuShort invalidShort = new CuShort(1);
         invalidShort.value = null;
         assertWriteRejected(invalidShort);
         invalidShort.value = -1;
         assertWriteRejected(invalidShort);
 
-        assertThrows(IllegalArgumentException.class, () -> new cuint(null));
-        assertThrows(IllegalArgumentException.class, () -> new cuint(-1L));
-        assertWriteRejected(new cuint(0x1_0000_0000L));
-        cuint invalidInt = new cuint(1L);
+        assertThrows(IllegalArgumentException.class, () -> new CuInt(null));
+        assertThrows(IllegalArgumentException.class, () -> new CuInt(-1L));
+        assertWriteRejected(new CuInt(0x1_0000_0000L));
+        CuInt invalidInt = new CuInt(1L);
         invalidInt.value = null;
         assertWriteRejected(invalidInt);
         invalidInt.value = -1L;
         assertWriteRejected(invalidInt);
 
-        assertThrows(IllegalArgumentException.class, () -> new cuchar(null));
-        assertThrows(IllegalArgumentException.class, () -> new cuchar(-1));
-        assertThrows(IllegalArgumentException.class, () -> new cuchar(256));
+        assertThrows(IllegalArgumentException.class, () -> new CuChar(null));
+        assertThrows(IllegalArgumentException.class, () -> new CuChar(-1));
+        assertThrows(IllegalArgumentException.class, () -> new CuChar(256));
 
-        assertThrows(IllegalArgumentException.class, () -> new cuint8_t(-1));
-        assertThrows(IllegalArgumentException.class, () -> new cuint8_t(null));
-        assertThrows(IllegalArgumentException.class, () -> new cuint8_t(256));
-        cuint8_t invalidUint8 = new cuint8_t(1);
+        assertThrows(IllegalArgumentException.class, () -> new CuInt8T(-1));
+        assertThrows(IllegalArgumentException.class, () -> new CuInt8T(null));
+        assertThrows(IllegalArgumentException.class, () -> new CuInt8T(256));
+        CuInt8T invalidUint8 = new CuInt8T(1);
         invalidUint8.value = null;
         assertWriteRejected(invalidUint8);
         invalidUint8.value = (short) -1;
@@ -131,15 +131,15 @@ public class AllBasicTypesTest {
         invalidUint8.value = (short) 256;
         assertWriteRejected(invalidUint8);
 
-        assertThrows(IllegalArgumentException.class, () -> new cppchar32_t(-1L));
-        assertThrows(IllegalArgumentException.class, () -> new cppchar32_t(0x1_0000_0000L));
-        cppchar32_t invalidChar32 = new cppchar32_t(1L);
+        assertThrows(IllegalArgumentException.class, () -> new CppChar32T(-1L));
+        assertThrows(IllegalArgumentException.class, () -> new CppChar32T(0x1_0000_0000L));
+        CppChar32T invalidChar32 = new CppChar32T(1L);
         invalidChar32.value = null;
         assertWriteRejected(invalidChar32);
         invalidChar32.value = 0x1_0000_0000L;
         assertWriteRejected(invalidChar32);
 
-        cuchar invalid = new cuchar(1);
+        CuChar invalid = new CuChar(1);
         invalid.value = null;
         assertWriteRejected(invalid);
         invalid.value = (short) -1;
@@ -150,32 +150,32 @@ public class AllBasicTypesTest {
 
     @Test
     public void characterBasicTypesRenderNullAndNonNullValues() {
-        cchar cChar = new cchar(0);
+        CChar cChar = new CChar(0);
         cChar.value = null;
-        cuchar cuChar = new cuchar(0);
+        CuChar cuChar = new CuChar(0);
         cuChar.value = null;
-        cppuchar cppUChar = new cppuchar(0);
+        CppuChar cppUChar = new CppuChar(0);
         cppUChar.value = null;
 
         assertEquals("", cChar.toString());
         assertEquals("", cuChar.toString());
         assertEquals("", cppUChar.toString());
-        assertEquals("65", new cchar(65).toString());
-        assertEquals("65", new cuchar(65).toString());
-        assertEquals("", new cppchar16_t(null).toString());
-        assertEquals("", new cppchar32_t(null).toString());
-        assertEquals("A", new cppchar16_t('A').toString());
-        assertEquals("65", new cppchar32_t(65L).toString());
+        assertEquals("65", new CChar(65).toString());
+        assertEquals("65", new CuChar(65).toString());
+        assertEquals("", new CppChar16T(null).toString());
+        assertEquals("", new CppChar32T(null).toString());
+        assertEquals("A", new CppChar16T('A').toString());
+        assertEquals("65", new CppChar32T(65L).toString());
     }
 
     @Test
     public void characterTypesDoNotExposeCharsetConversion() {
         Class<?>[] characterTypes = {
-                cchar.class,
-                cuchar.class,
-                cppchar8_t.class,
-                cppchar16_t.class,
-                cppchar32_t.class
+                CChar.class,
+                CuChar.class,
+                CppChar8T.class,
+                CppChar16T.class,
+                CppChar32T.class
         };
 
         for (Class<?> characterType : characterTypes) {
@@ -188,14 +188,14 @@ public class AllBasicTypesTest {
     public void cppCharacterTypesAreClassifiedAsUnsigned() {
         String unsignedPackage = "org.fz.nettyx.serializer.basic.cpp.unsigned";
 
-        assertEquals(unsignedPackage, cppchar8_t.class.getPackageName());
-        assertEquals(unsignedPackage, cppchar16_t.class.getPackageName());
-        assertEquals(unsignedPackage, cppchar32_t.class.getPackageName());
+        assertEquals(unsignedPackage, CppChar8T.class.getPackageName());
+        assertEquals(unsignedPackage, CppChar16T.class.getPackageName());
+        assertEquals(unsignedPackage, CppChar32T.class.getPackageName());
     }
 
     @Test
     public void char8TypeUsesUnsignedValueAndMetadata() {
-        cppchar8_t value = new cppchar8_t(0xFF);
+        CppChar8T value = new CppChar8T(0xFF);
 
         assertFalse(value.hasSigned());
         assertEquals(0xFF, value.value().intValue());
@@ -203,13 +203,13 @@ public class AllBasicTypesTest {
 
     @Test
     public void char16TypeUsesUnsignedMetadata() {
-        assertFalse(new cppchar16_t(Character.MAX_VALUE).hasSigned());
+        assertFalse(new CppChar16T(Character.MAX_VALUE).hasSigned());
     }
 
     @Test
     public void char32TypePreservesUnsignedValuesInBothByteOrders() {
         long expected = 0xFEDCBA98L;
-        assertEquals(expected, new cppchar32_t(expected).value().longValue());
+        assertEquals(expected, new CppChar32T(expected).value().longValue());
 
         for (ByteOrder byteOrder : new ByteOrder[]{ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN}) {
             ByteBuf buffer = Unpooled.buffer(Integer.BYTES);
@@ -217,7 +217,7 @@ public class AllBasicTypesTest {
                 if (byteOrder == ByteOrder.LITTLE_ENDIAN) buffer.writeIntLE((int) expected);
                 else                                      buffer.writeInt((int) expected);
 
-                cppchar32_t value = new cppchar32_t(buffer, byteOrder);
+                CppChar32T value = new CppChar32T(buffer, byteOrder);
                 assertFalse(value.hasSigned());
                 assertEquals(expected, value.value().longValue());
             }
@@ -229,7 +229,7 @@ public class AllBasicTypesTest {
 
     @Test
     public void char32TypeAcceptsTheFullUnsignedRangeThroughLongConstructor() {
-        cppchar32_t value = new cppchar32_t(0xFFFF_FFFFL);
+        CppChar32T value = new CppChar32T(0xFFFF_FFFFL);
         assertEquals(0xFFFF_FFFFL, value.value().longValue());
     }
 

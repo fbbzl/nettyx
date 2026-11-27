@@ -1,7 +1,7 @@
 package org.fz.nettyx.util;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.text.CharSequenceUtil;
 import cn.hutool.system.OsInfo;
 import cn.hutool.system.SystemUtil;
 import lombok.SneakyThrows;
@@ -64,9 +64,12 @@ public final class CommPorts {
     @SneakyThrows(IOException.class)
     public static List<String> getComPortsWindows()
     {
-        List<String>   ports   = new ArrayList<>();
-        String         command = "reg query HKEY_LOCAL_MACHINE\\HARDWARE\\DEVICEMAP\\SERIALCOMM";
-        ProcessBuilder pb      = new ProcessBuilder("cmd", "/c", command);
+        File regExe = new File(System.getenv("SystemRoot"), "System32\\reg.exe");
+        if (!regExe.isAbsolute()) throw new IOException("SystemRoot must be an absolute path");
+
+        List<String>   ports       = new ArrayList<>();
+        String         registryKey = "HKEY_LOCAL_MACHINE\\HARDWARE\\DEVICEMAP\\SERIALCOMM";
+        ProcessBuilder pb          = new ProcessBuilder(regExe.getPath(), "query", registryKey);
         pb.redirectErrorStream(true);
         Process        process = pb.start();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream(),
@@ -83,7 +86,7 @@ public final class CommPorts {
                 index++;
             }
         } catch (IOException ioException) {
-            throw new UnsupportedOperationException("exception occur while reading windows regedit, command: " + command, ioException);
+            throw new UnsupportedOperationException("Could not read the Windows registry key " + registryKey, ioException);
         } finally {
             process.destroy();
         }
@@ -100,8 +103,8 @@ public final class CommPorts {
 
             Set<String> ttys = new HashSet<>();
             for (String info : infos) {
-                if (StrUtil.containsAny(info, "ttyS", "ttyU")) {
-                    String info2   = StrUtil.removeAll(info, '[', ':', ']');
+                if (CharSequenceUtil.containsAny(info, "ttyS", "ttyU")) {
+                    String info2   = CharSequenceUtil.removeAll(info, '[', ':', ']');
                     String ttyPath = "/dev/" + info2;
 
                     File file = new File(ttyPath);

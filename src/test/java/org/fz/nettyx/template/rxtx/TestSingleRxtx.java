@@ -61,9 +61,9 @@ public class TestSingleRxtx extends SingleRxtxChannelTemplate {
                     log.info("baudRate: {}", config.getBaudRate());
                 })
                 .whenCancelled((l, cf) -> log.info("cancel"))
-                .whenFailure(redo(testSingleRxtx::connect, 2, TimeUnit.MILLISECONDS, 3, (l, c) -> System.err.println(c.cause())))
+                .whenFailure(redo(() -> testSingleRxtx.connect(true), 2, TimeUnit.MILLISECONDS, 3, (l, c) -> System.err.println(c.cause())))
                 .whenDone((l, cf) -> log.info("done"));
 
-        testSingleRxtx.connect().addListener(listener);
+        testSingleRxtx.connect(true).addListener(listener);
     }
 }

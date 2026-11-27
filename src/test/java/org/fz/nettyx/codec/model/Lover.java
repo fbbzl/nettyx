@@ -2,7 +2,7 @@ package org.fz.nettyx.codec.model;
 
 import lombok.Data;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.cshort;
+import org.fz.nettyx.serializer.basic.c.signed.CShort;
 
 /**
  * Provides a native-order short integer for a nested element of the {@code Brother} fixture.
@@ -14,5 +14,5 @@ import org.fz.nettyx.serializer.basic.c.signed.cshort;
 @Struct(endian = Struct.Endian.NATIVE)
 @Data
 public class Lover {
-    cshort uname;
+    CShort uname;
 }

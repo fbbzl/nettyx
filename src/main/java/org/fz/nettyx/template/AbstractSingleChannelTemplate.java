@@ -2,14 +2,16 @@ package org.fz.nettyx.template;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.*;
-import io.netty.util.ReferenceCountUtil;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.listener.ActionChannelFutureListener;
 import org.fz.nettyx.util.ChannelState;
 
 import java.net.SocketAddress;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.fz.nettyx.util.ChannelState.CHANNEL_STATE_KEY;
 
@@ -21,25 +23,28 @@ import static org.fz.nettyx.util.ChannelState.CHANNEL_STATE_KEY;
  */
 
 @Getter
+@FieldDefaults(level = AccessLevel.PRIVATE)
 @SuppressWarnings({ "unchecked", "unused" })
 public abstract class AbstractSingleChannelTemplate<S extends SocketAddress, C extends Channel, F extends ChannelConfig> extends Template<C> {
 
-    private static final InternalLogger log = InternalLoggerFactory.getInstance(AbstractSingleChannelTemplate.class);
-    protected Bootstrap bootstrap;
-    protected volatile C channel;
-    protected final S remoteAddress;
+    private static final InternalLogger     log     = InternalLoggerFactory.getInstance(AbstractSingleChannelTemplate.class);
+    protected            Bootstrap          bootstrap;
+    final                AtomicReference<C> channel = new AtomicReference<>();
+    protected final      S                  remoteAddress;
 
     protected AbstractSingleChannelTemplate(S remoteAddress) {
         this.remoteAddress = remoteAddress;
-        this.bootstrap = this.newBootstrap(remoteAddress);
+        this.bootstrap     = this.newBootstrap(remoteAddress);
     }
 
-    public ChannelFuture connect()
+    public ChannelFuture connect(boolean storeChannel)
     {
-        ChannelFuture channelFuture = this.getBootstrap().clone().connect();
-        channelFuture.addListeners(new ActionChannelFutureListener().whenSuccess((l, cf) -> this.storeChannel(cf)));
+        ChannelFuture connectFuture = this.getBootstrap().clone().connect();
+        if (storeChannel) {
+            connectFuture.addListeners(new ActionChannelFutureListener().whenSuccess((l, cf) -> this.storeChannel(cf)));
+        }
 
-        return channelFuture;
+        return connectFuture;
     }
 
     protected void storeChannel(ChannelFuture cf)
@@ -47,70 +52,43 @@ public abstract class AbstractSingleChannelTemplate<S extends SocketAddress, C e
         storeChannel((C) cf.channel());
     }
 
-    protected synchronized void storeChannel(C channel)
+    protected void storeChannel(C channel)
     {
-        if (isActive(this.channel)) this.channel.close();
+        C previousChannel = this.channel.getAndSet(channel);
+        if (previousChannel != channel && isActive(previousChannel)) previousChannel.close();
+    }
 
-        this.channel = channel;
+    public C getChannel()
+    {
+        return channel.get();
     }
 
     public void closeChannelDirectly()
     {
-        if (channel != null) {
-            this.channel.close();
-        }
+        C currentChannel = channel.get();
+        if (currentChannel != null) currentChannel.close();
     }
 
     public void closeChannelGracefully()
     {
-        if (gracefullyCloseable(channel)) {
-            this.getChannel().close();
-        }
+        C currentChannel = channel.get();
+        if (gracefullyCloseable(currentChannel)) currentChannel.close();
     }
 
     public void closeChannelGracefully(ChannelPromise promise)
     {
-        if (gracefullyCloseable(channel)) {
-            this.getChannel().close(promise);
-        }
+        C currentChannel = channel.get();
+        if (gracefullyCloseable(currentChannel)) currentChannel.close(promise);
     }
 
     public ChannelPromise write(Object message)
     {
-        if (this.notActive(channel) || notWritable(channel)) {
-            log.debug("channel not in usable status, message will be discard: {}", message);
-            ReferenceCountUtil.safeRelease(message);
-            return failurePromise(channel, "channel: [" + channel + "] is not usable");
-        }
-
-        ChannelPromise promise = channel.newPromise();
-        try {
-            channel.write(message, promise);
-            return promise;
-        } catch (Exception exception) {
-            ReferenceCountUtil.safeRelease(message);
-            throw new ChannelException("exception occurred while sending the message [" + message + "], address is ["
-                                       + channel.remoteAddress() + "]", exception);
-        }
+        return send(channel.get(), message, false, false, null, log);
     }
 
     public ChannelPromise writeAndFlush(Object message)
     {
-        if (this.notActive(channel) || notWritable(channel)) {
-            log.debug("channel not in usable status, message will be discard: {}", message);
-            ReferenceCountUtil.safeRelease(message);
-            return failurePromise(channel, "channel: [" + channel + "] is not usable");
-        }
-
-        ChannelPromise promise = channel.newPromise();
-        try {
-            channel.writeAndFlush(message, promise);
-            return promise;
-        } catch (Exception exception) {
-            ReferenceCountUtil.safeRelease(message);
-            throw new ChannelException("exception occurred while sending the message [" + message + "], address is ["
-                                       + channel.remoteAddress() + "]", exception);
-        }
+        return send(channel.get(), message, true, false, null, log);
     }
 
     protected Bootstrap newBootstrap(S remoteAddress)
@@ -120,13 +98,14 @@ public abstract class AbstractSingleChannelTemplate<S extends SocketAddress, C e
                 .group(getEventLoopGroup())
                 .channelFactory(() -> {
                     C chl = new ReflectiveChannelFactory<>(getChannelClass()).newChannel();
+                    boolean configured = false;
                     try {
                         doChannelConfig((F) chl.config());
-                    } catch (RuntimeException | Error failure) {
-                        chl.unsafe().closeForcibly();
-                        throw failure;
+                        configured = true;
+                        return chl;
+                    } finally {
+                        if (!configured) chl.unsafe().closeForcibly();
                     }
-                    return chl;
                 })
                 .attr(CHANNEL_STATE_KEY, new ChannelState())
                 .handler(channelInitializer());

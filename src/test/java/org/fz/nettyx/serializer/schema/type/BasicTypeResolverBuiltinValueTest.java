@@ -5,7 +5,11 @@ import io.netty.buffer.Unpooled;
 import io.netty.buffer.UnpooledByteBufAllocator;
 import io.netty.buffer.UnpooledHeapByteBuf;
 import org.fz.nettyx.exception.TooLessBytesException;
+import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt16T;
+import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar16T;
 import org.junit.Test;
 
 import java.lang.reflect.Constructor;
@@ -36,19 +40,29 @@ public class BasicTypeResolverBuiltinValueTest
 {
 
     private static final List<String> BUILTIN_TYPES = List.of(
-            "cchar", "cint8_t", "cuchar", "cppchar8_t", "cppuchar", "cuint8_t",
-            "cshort", "cint16_t", "cppshort", "cushort", "cuint16_t", "cppushort",
-            "cint", "clong4", "cint32_t", "cppint", "cpplong4",
-            "cuint", "culong4", "cuint32_t", "cppuint", "cppulong4", "cppchar32_t",
-            "clong8", "clonglong", "cint64_t", "cpplong8", "cpplonglong",
-            "culong8", "culonglong", "cuint64_t", "cppulong8", "cppulonglong",
-            "cfloat", "cppfloat", "cdouble", "cppdouble", "cppbool", "cppchar16_t");
+            "CChar", "CInt8T", "CuChar", "CppChar8T", "CppuChar", "CuInt8T",
+            "CShort", "CInt16T", "CppShort", "CuShort", "CuInt16T", "CppuShort",
+            "CInt", "CLong4", "CInt32T", "CppInt", "CppLong4",
+            "CuInt", "CuLong4", "CuInt32T", "CppuInt", "CppuLong4", "CppChar32T",
+            "CLong8", "CLongLong", "CInt64T", "CppLong8", "CppLongLong",
+            "CuLong8", "CuLongLong", "CuInt64T", "CppuLong8", "CppuLongLong",
+            "CFloat", "CppFloat", "CDouble", "CppDouble", "CppBool", "CppChar16T");
+
+    @Test
+    public void javaSimpleNamesResolveAndOldWireNamesAreRejected()
+    {
+        assertSame(CInt.class, BasicTypeResolver.resolve("CInt"));
+        assertSame(CuInt16T.class, BasicTypeResolver.resolve("CuInt16T"));
+        assertSame(CppChar16T.class, BasicTypeResolver.resolve("CppChar16T"));
+        assertThrows(TypeJudgmentException.class, () -> BasicTypeResolver.resolve("cint"));
+        assertThrows(TypeJudgmentException.class, () -> BasicTypeResolver.resolve("cuint64_t"));
+    }
 
     @Test
     public void duplicateRegistrationKeepsTheFirstType()
     {
-        Class<? extends Basic<?>> first = BasicTypeResolver.resolve("cint");
-        Class<? extends Basic<?>> incoming = BasicTypeResolver.resolve("cshort");
+        Class<? extends Basic<?>> first = BasicTypeResolver.resolve("CInt");
+        Class<? extends Basic<?>> incoming = BasicTypeResolver.resolve("CShort");
         // Seed a collision without changing the shared registry or adding a fixture class.
         Map<String, Class<? extends Basic<?>>> types = new HashMap<>(Map.of(incoming.getSimpleName(), first));
         BasicTypeResolver.registerBasicTypes(types, Set.of(incoming));
@@ -127,61 +141,61 @@ public class BasicTypeResolverBuiltinValueTest
     @Test
     public void unsignedWritersPreserveNumericConversionAndRejectOutOfRangeValues()
     {
-        assertInvalid("cuchar", null);
-        assertInvalid("cuchar", -1);
-        assertInvalid("cuchar", 256);
-        assertInvalid("cppchar8_t", 0x1_0000_0000L);
-        assertInvalid("cppuchar", BigInteger.ONE.shiftLeft(64));
-        assertInvalid("cuint8_t", null);
+        assertInvalid("CuChar", null);
+        assertInvalid("CuChar", -1);
+        assertInvalid("CuChar", 256);
+        assertInvalid("CppChar8T", 0x1_0000_0000L);
+        assertInvalid("CppuChar", BigInteger.ONE.shiftLeft(64));
+        assertInvalid("CuInt8T", null);
 
-        assertInvalid("cushort", null);
-        assertInvalid("cushort", -1);
-        assertInvalid("cushort", 65536);
-        assertInvalid("cppushort", 0x1_0000_0000L);
-        assertInvalid("cuint16_t", null);
+        assertInvalid("CuShort", null);
+        assertInvalid("CuShort", -1);
+        assertInvalid("CuShort", 65536);
+        assertInvalid("CppuShort", 0x1_0000_0000L);
+        assertInvalid("CuInt16T", null);
 
-        assertInvalid("cuint", null);
-        assertInvalid("cuint", -1L);
-        assertInvalid("cuint", 0x1_0000_0000L);
-        assertInvalid("cppuint", BigInteger.ONE.shiftLeft(64));
-        assertInvalid("cppchar32_t", null);
+        assertInvalid("CuInt", null);
+        assertInvalid("CuInt", -1L);
+        assertInvalid("CuInt", 0x1_0000_0000L);
+        assertInvalid("CppuInt", BigInteger.ONE.shiftLeft(64));
+        assertInvalid("CppChar32T", null);
 
-        assertInvalid("culong8", null);
-        assertInvalid("culong8", BigInteger.valueOf(-1));
-        assertInvalid("cppulonglong", BigInteger.ONE.shiftLeft(64));
+        assertInvalid("CuLong8", null);
+        assertInvalid("CuLong8", BigInteger.valueOf(-1));
+        assertInvalid("CppuLongLong", BigInteger.ONE.shiftLeft(64));
     }
 
     @Test
     public void unsignedDecimalConversionIsBoundedBeforeTruncation()
     {
         BigDecimal hugeExponent = new BigDecimal("1E+1000000000");
-        assertEncoded("cuchar", new BigDecimal("255.9"), ByteOrder.BIG_ENDIAN, new byte[]{(byte) 0xFF});
-        assertEncoded("cuchar", new BigDecimal("-0.5"), ByteOrder.BIG_ENDIAN, new byte[]{0});
-        assertEncoded("cuint", new BigDecimal("4294967295.9"), ByteOrder.BIG_ENDIAN,
+        assertEncoded("CuChar", new BigDecimal("255.9"), ByteOrder.BIG_ENDIAN, new byte[]{(byte) 0xFF});
+        assertEncoded("CuChar", new BigDecimal("-0.5"), ByteOrder.BIG_ENDIAN, new byte[]{0});
+        assertEncoded("CuInt", new BigDecimal("4294967295.9"), ByteOrder.BIG_ENDIAN,
                       ByteBuffer.allocate(Integer.BYTES).putInt(-1).array());
-        assertEncoded("culong8", new BigDecimal("18446744073709551615.9"), ByteOrder.BIG_ENDIAN,
+        assertEncoded("CuLong8", new BigDecimal("18446744073709551615.9"), ByteOrder.BIG_ENDIAN,
                       ByteBuffer.allocate(Long.BYTES).putLong(-1L).array());
-        assertInvalid("cuchar", new BigDecimal("-1.0"));
-        assertInvalid("cuchar", hugeExponent);
-        assertInvalid("cuint", hugeExponent);
-        assertInvalid("culong8", hugeExponent);
+        assertInvalid("CuChar", new BigDecimal("-1.0"));
+        assertInvalid("CuChar", hugeExponent);
+        assertInvalid("CuInt", hugeExponent);
+        assertInvalid("CuLong8", hugeExponent);
     }
 
     @Test
     public void numericWritersAcceptTextAndCheckUnsignedBoundariesBeforeWriting()
     {
         ByteOrder order = ByteOrder.LITTLE_ENDIAN;
-        assertEncoded("clong8", "42", order, ByteBuffer.allocate(Long.BYTES).order(order).putLong(42).array());
-        assertEncoded("cfloat", "1.5", order, ByteBuffer.allocate(Float.BYTES).order(order).putFloat(1.5F).array());
-        assertEncoded("cdouble", "1.5", order, ByteBuffer.allocate(Double.BYTES).order(order).putDouble(1.5).array());
-        assertEncoded("cuchar", "255.9", order, new byte[]{(byte) 0xFF});
-        assertEncoded("cuchar", BigInteger.valueOf(255), order, new byte[]{(byte) 0xFF});
-        assertEncoded("culong8", 42L, order, ByteBuffer.allocate(Long.BYTES).order(order).putLong(42).array());
+        assertEncoded("CLong8", "42", order, ByteBuffer.allocate(Long.BYTES).order(order).putLong(42).array());
+        assertEncoded("CFloat", "1.5", order, ByteBuffer.allocate(Float.BYTES).order(order).putFloat(1.5F).array());
+        assertEncoded("CDouble", "1.5", order, ByteBuffer.allocate(Double.BYTES).order(order).putDouble(1.5).array());
+        assertEncoded("CuChar", "255.9", order, new byte[]{(byte) 0xFF});
+        assertEncoded("CuChar", BigInteger.valueOf(255), order, new byte[]{(byte) 0xFF});
+        assertEncoded("CuLong8", 42L, order, ByteBuffer.allocate(Long.BYTES).order(order).putLong(42).array());
 
-        assertInvalid("cuchar", BigInteger.valueOf(-1));
-        assertEncoded("cuchar", "", order, new byte[]{0});
-        assertInvalid("culong8", null);
-        assertInvalid("culong8", new BigDecimal("-1.0"));
+        assertInvalid("CuChar", BigInteger.valueOf(-1));
+        assertEncoded("CuChar", "", order, new byte[]{0});
+        assertInvalid("CuLong8", null);
+        assertInvalid("CuLong8", new BigDecimal("-1.0"));
     }
 
     @Test
@@ -194,7 +208,7 @@ public class BasicTypeResolverBuiltinValueTest
             ByteBuf view = backing.slice();
             backing.capacity(0);
             TooLessBytesException error = assertThrows(TooLessBytesException.class,
-                    () -> BasicTypeResolver.valueReaderFor(BasicTypeResolver.resolve("cint"))
+                    () -> BasicTypeResolver.valueReaderFor(BasicTypeResolver.resolve("CInt"))
                             .read(view, ByteOrder.BIG_ENDIAN));
             assertEquals(Integer.BYTES, error.getExpectLength());
             assertEquals(Integer.BYTES, error.getProvideLength());
@@ -210,28 +224,28 @@ public class BasicTypeResolverBuiltinValueTest
     {
         BigInteger maxUnsigned64 = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
         for (ByteOrder byteOrder : List.of(ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN)) {
-            for (String name : List.of("cuchar", "cppchar8_t", "cppuchar", "cuint8_t")) {
+            for (String name : List.of("CuChar", "CppChar8T", "CppuChar", "CuInt8T")) {
                 assertRoundTrip(name, (short) 0, byteOrder, new byte[]{0});
                 assertRoundTrip(name, (short) 0xFF, byteOrder, new byte[]{(byte) 0xFF});
             }
-            for (String name : List.of("cushort", "cuint16_t", "cppushort")) {
+            for (String name : List.of("CuShort", "CuInt16T", "CppuShort")) {
                 assertRoundTrip(name, 0, byteOrder,
                                 ByteBuffer.allocate(Short.BYTES).order(byteOrder).putShort((short) 0).array());
                 assertRoundTrip(name, 0xFFFF, byteOrder,
                                 ByteBuffer.allocate(Short.BYTES).order(byteOrder).putShort((short) -1).array());
             }
-            for (String name : List.of("cuint", "culong4", "cuint32_t", "cppuint", "cppulong4", "cppchar32_t"))
+            for (String name : List.of("CuInt", "CuLong4", "CuInt32T", "CppuInt", "CppuLong4", "CppChar32T"))
                 assertRoundTrip(name, 0xFFFF_FFFFL, byteOrder,
                                 ByteBuffer.allocate(Integer.BYTES).order(byteOrder).putInt(-1).array());
 
             byte[] maxBytes = ByteBuffer.allocate(Long.BYTES).order(byteOrder).putLong(-1L).array();
-            for (String name : List.of("culong8", "culonglong", "cuint64_t", "cppulong8", "cppulonglong"))
+            for (String name : List.of("CuLong8", "CuLongLong", "CuInt64T", "CppuLong8", "CppuLongLong"))
                 assertRoundTrip(name, maxUnsigned64, byteOrder, maxBytes);
 
-            assertRoundTrip("cppbool", true, byteOrder, new byte[]{1});
+            assertRoundTrip("CppBool", true, byteOrder, new byte[]{1});
             ByteBuf nonZeroBoolean = Unpooled.wrappedBuffer(new byte[]{(byte) 0x80});
             try {
-                assertEquals(Boolean.TRUE, BasicTypeResolver.valueReaderFor(BasicTypeResolver.resolve("cppbool"))
+                assertEquals(Boolean.TRUE, BasicTypeResolver.valueReaderFor(BasicTypeResolver.resolve("CppBool"))
                         .read(nonZeroBoolean, byteOrder));
             }
             finally {
@@ -239,7 +253,7 @@ public class BasicTypeResolverBuiltinValueTest
             }
 
             for (char value : new char[]{0, '\uD800', Character.MAX_VALUE})
-                assertRoundTrip("cppchar16_t", value, byteOrder,
+                assertRoundTrip("CppChar16T", value, byteOrder,
                                 ByteBuffer.allocate(Character.BYTES).order(byteOrder).putChar(value).array());
         }
     }

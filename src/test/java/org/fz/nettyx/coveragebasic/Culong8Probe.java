@@ -1,7 +1,7 @@
 package org.fz.nettyx.coveragebasic;
 
 import io.netty.buffer.ByteBuf;
-import org.fz.nettyx.serializer.basic.c.unsigned.culong8;
+import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
 
 import java.math.BigInteger;
 import java.nio.ByteOrder;
@@ -13,7 +13,7 @@ import java.nio.ByteOrder;
  * @version 1.0
  * @since 2026-07-29
  */
-public class Culong8Probe extends culong8 {
+public class Culong8Probe extends CuLong8 {
 
     public Culong8Probe() {
         super(BigInteger.ZERO);

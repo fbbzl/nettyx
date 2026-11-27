@@ -1,7 +1,6 @@
 package org.fz.nettyx.serializer.schema;
 
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufUtil;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.exception.SerializeException;
@@ -13,7 +12,6 @@ import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
 import java.lang.reflect.Array;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -142,18 +140,8 @@ public final class SchemaSerializer implements Serializer
             throw new TooLessBytesException(length, byteBuf.readableBytes());
 
         int readerIndex = byteBuf.readerIndex();
-        int end         = readerIndex + length;
-        while (end > readerIndex && byteBuf.getByte(end - 1) == 0) end--;
-
-        String value;
-        if (byteBuf.hasArray()) {
-            value = new String(byteBuf.array(), byteBuf.arrayOffset() + readerIndex, end - readerIndex, charset);
-            byteBuf.skipBytes(length);
-        } else {
-            byte[] bytes = readBytes(length, byteBuf);
-            value = new String(bytes, 0, end - readerIndex, charset);
-        }
-
+        String value = byteBuf.toString(readerIndex, length, charset);
+        byteBuf.skipBytes(length);
         return value;
     }
 
@@ -193,9 +181,10 @@ public final class SchemaSerializer implements Serializer
                                : null;
 
         for (int i = 0; i < writeCount; i++) {
-            Object element = i < valueCount
-                             ? iterator == null ? elementAt(value, i) : iterator.next()
-                             : null;
+            Object element = null;
+            if (i < valueCount) {
+                element = iterator == null ? elementAt(value, i) : iterator.next();
+            }
             writeArrayElement(field, element, byteOrder, writing);
         }
     }
@@ -214,21 +203,7 @@ public final class SchemaSerializer implements Serializer
 
     private void writeCharString(int length, String value, Charset charset, ByteBuf writing)
     {
-        if (value == null) {
-            writing.writeZero(length);
-            return;
-        }
-
-        if (StandardCharsets.UTF_8.equals(charset)) {
-            int encodedLength = ByteBufUtil.utf8Bytes(value);
-            if (encodedLength <= length) {
-                writing.writeCharSequence(value, charset);
-                writing.writeZero(length - encodedLength);
-                return;
-            }
-        }
-
-        writeBytes(length, value.getBytes(charset), writing);
+        writeBytes(length, value == null ? null : value.getBytes(charset), writing);
     }
 
     private void writeBytes(int length, byte[] value, ByteBuf writing)
