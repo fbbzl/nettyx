@@ -12,16 +12,71 @@
 <!ATTLIST structs
         namespace CDATA #REQUIRED>
 
-<!ELEMENT struct (field*)>
+<!ENTITY % field-tags "int8_t | uint8_t | int16_t | uint16_t | int32_t | uint32_t | int64_t | uint64_t
+                      | float | double | bool | char8_t | char16_t | char32_t | string | bytes | ref">
+<!ENTITY % scalar-attributes "name CDATA #REQUIRED
+                             array CDATA #IMPLIED">
+
+<!ELEMENT struct (%field-tags;)*>
 <!ATTLIST struct
         name    CDATA #REQUIRED
         endian  (BE | LE | NATIVE | BIG_ENDIAN | LITTLE_ENDIAN) "BE">
 
-<!ELEMENT field EMPTY>
-<!ATTLIST field
+<!ELEMENT int8_t EMPTY>
+<!ATTLIST int8_t %scalar-attributes;>
+
+<!ELEMENT uint8_t EMPTY>
+<!ATTLIST uint8_t %scalar-attributes;>
+
+<!ELEMENT int16_t EMPTY>
+<!ATTLIST int16_t %scalar-attributes;>
+
+<!ELEMENT uint16_t EMPTY>
+<!ATTLIST uint16_t %scalar-attributes;>
+
+<!ELEMENT int32_t EMPTY>
+<!ATTLIST int32_t %scalar-attributes;>
+
+<!ELEMENT uint32_t EMPTY>
+<!ATTLIST uint32_t %scalar-attributes;>
+
+<!ELEMENT int64_t EMPTY>
+<!ATTLIST int64_t %scalar-attributes;>
+
+<!ELEMENT uint64_t EMPTY>
+<!ATTLIST uint64_t %scalar-attributes;>
+
+<!ELEMENT float EMPTY>
+<!ATTLIST float %scalar-attributes;>
+
+<!ELEMENT double EMPTY>
+<!ATTLIST double %scalar-attributes;>
+
+<!ELEMENT bool EMPTY>
+<!ATTLIST bool %scalar-attributes;>
+
+<!ELEMENT char8_t EMPTY>
+<!ATTLIST char8_t %scalar-attributes;>
+
+<!ELEMENT char16_t EMPTY>
+<!ATTLIST char16_t %scalar-attributes;>
+
+<!ELEMENT char32_t EMPTY>
+<!ATTLIST char32_t %scalar-attributes;>
+
+<!ELEMENT string EMPTY>
+<!ATTLIST string
         name    CDATA #REQUIRED
-        type    CDATA #IMPLIED
-        struct  CDATA #IMPLIED
-        length  CDATA #IMPLIED
-        array   CDATA #IMPLIED
+        length  CDATA #REQUIRED
         charset CDATA #IMPLIED>
+
+<!ELEMENT bytes EMPTY>
+<!ATTLIST bytes
+        name   CDATA #REQUIRED
+        length CDATA #REQUIRED>
+
+<!ELEMENT ref EMPTY>
+<!ATTLIST ref
+        name   CDATA #REQUIRED
+        struct CDATA #REQUIRED
+        array  CDATA #IMPLIED>

@@ -1,5 +1,7 @@
 package org.fz.nettyx.serializer.struct;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.PropDesc;
 import io.netty.buffer.ByteBuf;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
@@ -12,7 +14,7 @@ import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.annotation.Ignore;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
@@ -27,6 +29,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
+import static org.fz.erwin.lambda.LambdaMetas.lambdaConstructor;
 import static org.fz.nettyx.serializer.struct.StructFieldHandler.DEFAULT_STRUCT_FIELD_HANDLER;
 
 /**
@@ -39,14 +42,20 @@ import static org.fz.nettyx.serializer.struct.StructFieldHandler.DEFAULT_STRUCT_
 @SuppressWarnings("all")
 public class StructContext {
 
-    static final Map<Type, Integer>                                                BASIC_SIZE_CACHE        = new ConcurrentHashMap<>(64);
-    static final Map<Class<? extends Basic<?>>, BiFunction<ByteBuf, ByteOrder, ?>> BASIC_CONSTRUCTOR_CACHE = new ConcurrentHashMap<>(64);
-    static final Map<Class<?>, StructDefinition>                                   STRUCT_DEFINITION_CACHE = new ConcurrentHashMap<>(256);
+    static final Map<Type, Integer>                                                BASIC_SIZE_CACHE          = new ConcurrentHashMap<>(64);
+    static final Map<Class<? extends Basic<?>>, BiFunction<ByteBuf, ByteOrder, ?>> BASIC_CONSTRUCTOR_CACHE   = new ConcurrentHashMap<>(64);
+    static final Map<Class<?>, StructRegistration>                                 STRUCT_REGISTRATION_CACHE = new ConcurrentHashMap<>(256);
 
     static final Map<Class<? extends Annotation>, Class<? extends StructFieldHandler<? extends Annotation>>> ANNOTATION_HANDLER_MAPPING_CACHE = new ConcurrentHashMap<>(32);
 
     static final InternalLogger log = InternalLoggerFactory.getInstance(StructContext.class);
 
+    /**
+     * Scans and registers struct types synchronously. Call once during application startup,
+     * before creating or using struct serializers. If the scan throws, abort startup and exit the JVM.
+     *
+     * @param basePackages packages to scan, or no packages to scan the full classpath
+     */
     public StructContext(String... basePackages)
     {
         new StructScanner(basePackages).scan();
@@ -74,7 +83,7 @@ public class StructContext {
         if (handlerAnnotation != null)
         {
             Supplier<H> handlerSupplier =
-                    (Supplier<H>) StructReflection.constructor(ANNOTATION_HANDLER_MAPPING_CACHE.get(handlerAnnotation.annotationType()));
+                    (Supplier<H>) lambdaConstructor(ANNOTATION_HANDLER_MAPPING_CACHE.get(handlerAnnotation.annotationType()));
 
             StructFieldHandler handler = (StructFieldHandler) handlerSupplier.get();
             handler.doValid(handlerAnnotation, field);
@@ -100,13 +109,22 @@ public class StructContext {
     {
         return switch (type)
         {
-            case Class<?>          clazz             -> STRUCT_DEFINITION_CACHE.get(clazz);
+            case Class<?>          clazz             -> getClassDefinition(clazz);
             case ParameterizedType parameterizedType -> getStructDefinition(parameterizedType.getRawType());
             case GenericArrayType  genericArrayType  -> getStructDefinition(genericArrayType.getGenericComponentType());
             case WildcardType      wildcardType      -> getStructDefinition(wildcardType.getUpperBounds()[0]);
             default                                  -> throw new TypeJudgmentException("can not find struct definition by: [" + type + "]");
         };
     }
+
+    static StructDefinition getClassDefinition(Class<?> type)
+    {
+        StructRegistration registration = STRUCT_REGISTRATION_CACHE.get(type);
+        return registration == null ? null : registration.definition();
+    }
+
+    // A generated accessor alone does not prove its scan registered successfully.
+    record StructRegistration(StructDefinition definition, StructAccessor accessor) {}
 
     /**
      * Holds the validated fields used to generate a struct accessor.
@@ -191,9 +209,9 @@ public class StructContext {
                 this.byteOrder      = byteOrder;
                 this.wrapped        = field;
                 this.type           = typeSupplier(field);
-                StructReflection.Property property = validateProperty(field);
-                this.getterName     = property.getter().getName();
-                this.setterName     = property.setter().getName();
+                PropDesc property   = validateProperty(field);
+                this.getterName     = property.getGetter().getName();
+                this.setterName     = property.getSetter().getName();
                 this.annotation     = getHandlerAnnotation(field);
                 this.handleSupplier = getHandlerSupplier(this.annotation, field);
 
@@ -223,7 +241,7 @@ public class StructContext {
             public Type type(Type root) {
                 Type actualType = type.apply(root);
                 if (actualType == null || actualType instanceof TypeVariable<?>) {
-                    throw new TypeJudgmentException(this);
+                    throw new TypeJudgmentException(wrapped());
                 }
                 return actualType;
             }
@@ -236,15 +254,15 @@ public class StructContext {
                 return (H) handleSupplier.get();
             }
 
-            private static StructReflection.Property validateProperty(Field field)
+            private static PropDesc validateProperty(Field field)
             {
-                StructReflection.Property property = StructReflection.accessors(field);
-                if (property.getter() == null || property.setter() == null) {
+                PropDesc property = BeanUtil.getBeanDesc(field.getDeclaringClass()).getProp(field.getName());
+                if (property == null || property.getGetter() == null || property.getSetter() == null) {
                     throw new SerializeException("struct field must be a readable and writable bean property: [" + field + "]");
                 }
 
-                Method getter = property.getter();
-                Method setter = property.setter();
+                Method getter = property.getGetter();
+                Method setter = property.getSetter();
                 boolean valid = Modifier.isPublic(getter.getModifiers())
                                 && !Modifier.isStatic(getter.getModifiers())
                                 && getter.getReturnType() == field.getType()

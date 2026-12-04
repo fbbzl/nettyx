@@ -5,7 +5,6 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.primitive.PrimitiveFieldHandler;
 import org.fz.nettyx.beanmodel.primitive.PrimitiveStruct;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
-import org.fz.nettyx.serializer.struct.StructFieldHandler;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.junit.BeforeClass;
 import org.junit.Test;

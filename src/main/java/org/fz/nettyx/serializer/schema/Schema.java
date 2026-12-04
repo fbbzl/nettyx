@@ -8,10 +8,7 @@ import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import org.fz.nettyx.exception.StructDefinitionException;
-import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
-import org.fz.nettyx.serializer.schema.type.BasicTypeResolver.BasicValueReader;
-import org.fz.nettyx.serializer.schema.type.BasicTypeResolver.BasicValueWriter;
+import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
 
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
@@ -19,9 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
-import static org.fz.nettyx.serializer.schema.Schema.SchemaField.ElementKind.BASIC;
+import static org.fz.nettyx.serializer.schema.Schema.SchemaField.ElementKind.SCALAR;
 import static org.fz.nettyx.serializer.schema.Schema.SchemaField.ElementKind.SCHEMA;
 import static org.fz.nettyx.serializer.schema.Schema.SchemaField.Kind.ARRAY;
 
@@ -97,7 +95,7 @@ public class Schema
          * @since 2026-09-14
          */
         public enum Kind
-        {BASIC, CHAR, BYTES, SCHEMA, ARRAY}
+        {SCALAR, CHAR, BYTES, SCHEMA, ARRAY}
 
         /**
          * array element kind
@@ -107,50 +105,44 @@ public class Schema
          * @since 2026-09-14
          */
         public enum ElementKind
-        {BASIC, SCHEMA}
+        {SCALAR, SCHEMA}
 
         private record ArrayOptions(ElementKind elementKind, boolean flexible) {}
 
-        Kind                      kind;
-        String                    name;
-        Class<? extends Basic<?>> basicType;
-        Integer                   length;
-        boolean                   flexible;
-        String                    schemaRef;
-        ElementKind               elementKind;
-        Charset                   charset;
+        Kind             kind;
+        String           name;
+        SchemaScalarType scalarType;
+        Integer          length;
+        boolean          flexible;
+        String           schemaRef;
+        ElementKind      elementKind;
+        Charset          charset;
 
-        @Getter(AccessLevel.PACKAGE)
-        BasicValueReader basicValueReader;
-        @Getter(AccessLevel.PACKAGE)
-        BasicValueWriter basicValueWriter;
         @NonFinal
         String           resolvedSchemaRef;
 
         private SchemaField(
                 Kind kind,
                 String name,
-                Class<? extends Basic<?>> basicType,
+                SchemaScalarType scalarType,
                 Integer length,
                 String schemaRef,
                 Charset charset,
                 ArrayOptions arrayOptions)
         {
-            this.kind             = kind;
-            this.name             = name;
-            this.basicType        = basicType;
-            this.basicValueReader = basicType == null ? null : BasicTypeResolver.valueReaderFor(basicType);
-            this.basicValueWriter = basicType == null ? null : BasicTypeResolver.valueWriterFor(basicType);
-            this.length           = length;
-            this.flexible         = arrayOptions != null && arrayOptions.flexible();
-            this.schemaRef        = schemaRef;
-            this.elementKind      = arrayOptions == null ? null : arrayOptions.elementKind();
-            this.charset          = charset;
+            this.kind        = kind;
+            this.name        = name;
+            this.scalarType  = scalarType;
+            this.length      = length;
+            this.flexible    = arrayOptions != null && arrayOptions.flexible();
+            this.schemaRef   = schemaRef;
+            this.elementKind = arrayOptions == null ? null : arrayOptions.elementKind();
+            this.charset     = charset;
         }
 
-        public static SchemaField basicField(String name, Class<? extends Basic<?>> basicType)
+        public static SchemaField scalarField(String name, SchemaScalarType scalarType)
         {
-            return new SchemaField(SchemaField.Kind.BASIC, name, basicType, null, null, null, null);
+            return new SchemaField(SchemaField.Kind.SCALAR, name, Objects.requireNonNull(scalarType, "scalarType"), null, null, null, null);
         }
 
         public static SchemaField charField(String name, int length, Charset charset)
@@ -168,9 +160,9 @@ public class Schema
             return new SchemaField(SchemaField.Kind.SCHEMA, name, null, null, schemaRef, null, null);
         }
 
-        public static SchemaField basicArray(String name, Class<? extends Basic<?>> basicType, Integer length, boolean flexible)
+        public static SchemaField scalarArray(String name, SchemaScalarType scalarType, Integer length, boolean flexible)
         {
-            return new SchemaField(ARRAY, name, basicType, length, null, null, new ArrayOptions(BASIC, flexible));
+            return new SchemaField(ARRAY, name, Objects.requireNonNull(scalarType, "scalarType"), length, null, null, new ArrayOptions(SCALAR, flexible));
         }
 
         public static SchemaField schemaArray(String name, String schemaRef, Integer length, boolean flexible)
@@ -178,14 +170,14 @@ public class Schema
             return new SchemaField(ARRAY, name, null, length, schemaRef, null, new ArrayOptions(SCHEMA, flexible));
         }
 
-        public Object readBasicValue(ByteBuf byteBuf, ByteOrder byteOrder)
+        public Object readScalar(ByteBuf byteBuf, ByteOrder byteOrder)
         {
-            return basicValueReader.read(byteBuf, byteOrder);
+            return scalarType.read(byteBuf, byteOrder);
         }
 
-        public void writeBasicValue(ByteBuf byteBuf, ByteOrder byteOrder, Object value)
+        public void writeScalar(ByteBuf byteBuf, ByteOrder byteOrder, Object value)
         {
-            basicValueWriter.write(byteBuf, byteOrder, value);
+            scalarType.write(byteBuf, byteOrder, value);
         }
 
         void setResolvedSchemaRef(String resolvedSchemaRef)

@@ -2,9 +2,9 @@ package org.fz.nettyx.serializer.struct;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuShort;
 import org.fz.nettyx.serializer.cmodel.NativePaddedPacket;
 import org.junit.BeforeClass;
 import org.junit.Test;

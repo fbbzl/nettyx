@@ -9,9 +9,10 @@ import io.netty.channel.socket.ServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import org.junit.Test;
 
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Checks TCP server binding, event loop shutdown, and cleanup after configuration failure.
@@ -49,8 +50,8 @@ public class ServerTemplateCoverageTest {
     public void bindsAndShutsDownUsingConfiguredEventLoops() throws Exception {
         TestServer server = new TestServer(0);
         try {
-            assertTrue(server.parentEventLoopGroup() != null);
-            assertTrue(server.childEventLoopGroup() != null);
+            assertNotNull(server.getParentEventLoopGroup());
+            assertNotNull(server.getChildEventLoopGroup());
             ChannelFuture bound = server.bind().sync();
             assertTrue(bound.isSuccess());
             assertTrue(bound.channel().isOpen());
@@ -93,14 +94,17 @@ public class ServerTemplateCoverageTest {
             return new ChannelInitializer<>() {
                 @Override
                 protected void initChannel(NioSocketChannel channel) {
+                    // The test binds the server without connecting a client.
                 }
             };
         }
 
+        @Override
         public void syncShutdownGracefully() throws InterruptedException {
             super.syncShutdownGracefully();
         }
 
+        @Override
         public void shutdownGracefully() {
             super.shutdownGracefully();
         }
@@ -125,12 +129,19 @@ public class ServerTemplateCoverageTest {
         @Override protected EventLoopGroup parentEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
         @Override protected EventLoopGroup childEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
         @Override protected ChannelInitializer<NioSocketChannel> childChannelInitializer() {
-            return new ChannelInitializer<>() { @Override protected void initChannel(NioSocketChannel channel) { } };
+            return new ChannelInitializer<>() {
+                @Override
+                protected void initChannel(NioSocketChannel channel) {
+                    // Server channel configuration fails before a client can connect.
+                }
+            };
         }
         @Override protected void doChannelConfig(ServerSocketChannel channel) {
             created = channel;
             throw new IllegalStateException("config failed");
         }
+
+        @Override
         public void shutdownGracefully() { super.shutdownGracefully(); }
     }
 }

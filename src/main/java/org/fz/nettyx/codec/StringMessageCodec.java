@@ -24,7 +24,6 @@ import java.util.List;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StringMessageCodec extends ByteToMessageCodec<String> {
 
-    private static final InternalLogger log = InternalLoggerFactory.getInstance(StringMessageCodec.class);
     Charset        charset;
 
     @Override

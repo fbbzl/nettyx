@@ -7,7 +7,6 @@ import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.schema.parser.JsonSchemaParser;
 import org.fz.nettyx.serializer.schema.parser.XmlSchemaParser;
 import org.fz.nettyx.serializer.schema.parser.YamlSchemaParser;
-import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -195,7 +194,7 @@ public class SchemaContext
     private int computeFixedSize(Schema.SchemaField field, ToIntFunction<String> referencedSize)
     {
         return switch (field.kind()) {
-            case BASIC -> BasicTypeResolver.sizeOf(field.basicType());
+            case SCALAR -> field.scalarType().width();
             case CHAR, BYTES -> field.length();
             case SCHEMA -> referencedSize.applyAsInt(field.resolvedSchemaRef());
             case ARRAY -> computeFixedArraySize(field, referencedSize);
@@ -208,7 +207,7 @@ public class SchemaContext
         if (field.flexible() && field.resolvedSchemaRef() == null) return -1;
 
         int elementSize = switch (field.elementKind()) {
-            case BASIC -> BasicTypeResolver.sizeOf(field.basicType());
+            case SCALAR -> field.scalarType().width();
             case SCHEMA -> referencedSize.applyAsInt(field.resolvedSchemaRef());
         };
         if (elementSize < 0 && (field.flexible() || field.length() > 1))

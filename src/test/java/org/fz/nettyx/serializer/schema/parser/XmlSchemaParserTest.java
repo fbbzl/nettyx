@@ -1,19 +1,29 @@
 package org.fz.nettyx.serializer.schema.parser;
 
+import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.serializer.schema.Schema;
 import org.fz.nettyx.serializer.schema.Schema.SchemaField;
+import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
 import org.junit.Test;
+import org.xml.sax.EntityResolver;
+import org.xml.sax.SAXParseException;
 
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
-import org.fz.nettyx.exception.StructDefinitionException;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Checks XML schema validation, bundled DTD resolution, and field parity with JSON.
@@ -37,13 +47,18 @@ public class XmlSchemaParserTest {
                 return resource;
             }
         };
-        String xml = "<!DOCTYPE structs PUBLIC \"" + XmlSchemaParser.DOCTYPE_PUBLIC_ID
-                     + "\" \"" + XmlSchemaParser.DOCTYPE_SYSTEM_ID + "\">"
-                     + "<structs namespace=\"bundled\"><struct name=\"Empty\"/></structs>";
-        try (InputStream input = new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))) {
+        List<String> doctypes = List.of(
+                "<!DOCTYPE structs PUBLIC \"" + XmlSchemaParser.DOCTYPE_PUBLIC_ID
+                + "\" \"" + XmlSchemaParser.DOCTYPE_SYSTEM_ID + "\">",
+                "<!DOCTYPE structs SYSTEM \"nettyx-test:/STRUCT-CONFIG.DTD\">");
+        try {
             thread.setContextClassLoader(tracking);
-            assertNotNull(new XmlSchemaParser().parse("bundled-dtd-test", input).get("bundled.Empty"));
-            assertTrue("Parsing must open the bundled DTD, not silently use an empty fallback", loaded.get());
+            for (String doctype : doctypes) {
+                loaded.set(false);
+                String xml = doctype + "<structs namespace='bundled'><struct name='S'><bool name='v'/></struct></structs>";
+                assertNotNull(parse(xml).get("bundled.S"));
+                assertTrue("Parsing must open the bundled DTD: " + doctype, loaded.get());
+            }
         }
         finally {
             thread.setContextClassLoader(original);
@@ -54,8 +69,8 @@ public class XmlSchemaParserTest {
     public void parsesNativeEndianAndRejectsInvalidXmlDefinitions()
     {
         String valid = "<structs namespace=\"x\"><struct name=\"S\" endian=\"NATIVE\">"
-                       + "<field name=\"v\" type=\"CInt\"/><field name=\"text\" type=\"char\" length=\"4\" charset=\"UTF-8\"/>"
-                       + "<field name=\"raw\" type=\"byte\" length=\"2\"/><field name=\"values\" type=\"CInt\" array=\"*\"/>"
+                       + "<int32_t name=\"v\"/><string name=\"text\" length=\"4\" charset=\"UTF-8\"/>"
+                       + "<bytes name=\"raw\" length=\"2\"/><int32_t name=\"values\" array=\"*\"/>"
                        + "</struct></structs>";
         assertEquals(1, parse(valid).size());
 
@@ -64,14 +79,17 @@ public class XmlSchemaParserTest {
                 "<structs><struct name=\"S\"/></structs>",
                 "<structs namespace=\"x\"><struct name=\"S\" endian=\"middle\"/></structs>",
                 "<structs namespace=\"x\"><struct name=\"S\"/><struct name=\"S\"/></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" struct=\"P\" length=\"1\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" struct=\"P\" charset=\"UTF-8\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"char\" length=\"1\" array=\"1\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"byte\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"byte\" length=\"1\" array=\"1\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"CInt\" length=\"1\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field name=\"f\" type=\"CInt\" array=\"bad\"/></struct></structs>",
-                "<structs namespace=\"x\"><struct name=\"S\"><field type=\"CInt\"/></struct></structs>"
+                "<structs namespace=\"x\"><struct name=\"S\"><ref name=\"f\" struct=\"P\" length=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><ref name=\"f\" struct=\"P\" charset=\"UTF-8\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><char name=\"f\" length=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><byte name=\"f\" length=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><bytes name=\"f\" length=\"1\" charset=\"UTF-8\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><string name=\"f\" length=\"1\" array=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><bytes name=\"f\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><bytes name=\"f\" length=\"1\" array=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><int32_t name=\"f\" length=\"1\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><int32_t name=\"f\" array=\"bad\"/></struct></structs>",
+                "<structs namespace=\"x\"><struct name=\"S\"><int32_t/></struct></structs>"
         };
         for (String xml : invalid)
             assertThrows(StructDefinitionException.class, () -> parse(xml));
@@ -81,15 +99,15 @@ public class XmlSchemaParserTest {
     public void xmlAndJsonBuildEquivalentFieldDefinitions()
     {
         String json = "{\"namespace\":\"x\",\"structs\":[{\"name\":\"Child\"},{\"name\":\"S\",\"fields\":["
-                      + "{\"name\":\"text\",\"type\":\"char\",\"length\":\"4\"},"
-                      + "{\"name\":\"raw\",\"type\":\"byte\",\"length\":\"2\"},"
-                      + "{\"name\":\"values\",\"type\":\"CInt\",\"array\":\"2\"},"
+                      + "{\"name\":\"text\",\"type\":\"string\",\"length\":\"4\"},"
+                      + "{\"name\":\"raw\",\"type\":\"bytes\",\"length\":\"2\"},"
+                      + "{\"name\":\"values\",\"type\":\"int32_t\",\"array\":\"2\"},"
                       + "{\"name\":\"children\",\"struct\":\"Child\",\"array\":\"*\"}]}]}";
         String xml = "<structs namespace=\"x\"><struct name=\"Child\"/><struct name=\"S\">"
-                     + "<field name=\"text\" type=\"char\" length=\"4\"/>"
-                     + "<field name=\"raw\" type=\"byte\" length=\"2\"/>"
-                     + "<field name=\"values\" type=\"CInt\" array=\"2\"/>"
-                     + "<field name=\"children\" struct=\"Child\" array=\"*\"/>"
+                     + "<string name=\"text\" length=\"4\"/>"
+                     + "<bytes name=\"raw\" length=\"2\"/>"
+                     + "<int32_t name=\"values\" array=\"2\"/>"
+                     + "<ref name=\"children\" struct=\"Child\" array=\"*\"/>"
                      + "</struct></structs>";
 
         Schema jsonSchema = new JsonSchemaParser().parse("same.json", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))).get("x.S");
@@ -100,7 +118,7 @@ public class XmlSchemaParserTest {
             SchemaField xmlField = xmlSchema.fields().get(i);
             assertEquals(jsonField.name(), xmlField.name());
             assertEquals(jsonField.kind(), xmlField.kind());
-            assertEquals(jsonField.basicType(), xmlField.basicType());
+            assertEquals(jsonField.scalarType(), xmlField.scalarType());
             assertEquals(jsonField.length(), xmlField.length());
             assertEquals(jsonField.flexible(), xmlField.flexible());
             assertEquals(jsonField.schemaRef(), xmlField.schemaRef());
@@ -109,7 +127,182 @@ public class XmlSchemaParserTest {
         }
     }
 
-    private static java.util.Map<String, org.fz.nettyx.serializer.schema.Schema> parse(String xml)
+    @Test
+    public void readsFieldElementsInDocumentOrder()
+    {
+        String xml = """
+                <structs namespace="x">
+                    <struct name="S">
+                        <int32_t name="first"></int32_t>
+                        <!-- Field declarations can be separated by comments. -->
+                        <uint8_t name="second"/>
+                    </struct>
+                </structs>
+                """;
+
+        List<SchemaField> fields = parse(xml).get("x.S").fields();
+        assertEquals(List.of("first", "second"), fields.stream().map(SchemaField::name).toList());
+    }
+
+    @Test
+    public void rejectsLegacyFieldSyntaxAndTypeAttributes()
+    {
+        for (String field : List.of("<field name='v' type='int32_t'/>", "<int32_t name='v' type=''/>")) {
+            StructDefinitionException rejected = assertThrows(StructDefinitionException.class, () -> parseStruct(field));
+            assertTrue(rejected.getMessage().contains("use the field type as the element name"));
+        }
+    }
+
+    @Test
+    public void rejectsMisplacedFieldsAndValues()
+    {
+        String wrappedStruct = "<structs namespace='x'><wrapper><struct name='S'/></wrapper></structs>";
+        assertThrows(StructDefinitionException.class, () -> parse(wrappedStruct));
+        for (String field : List.of("<int32_t name='v'><uint8_t name='nested'/></int32_t>",
+                                    "<int32_t name='v'>42</int32_t>", "<ref name='child'/>")) {
+            assertThrows(StructDefinitionException.class, () -> parseStruct(field));
+        }
+    }
+
+    @Test
+    public void resolvesRegisteredScalarTag()
+    {
+        String tag = "XmlTestCustomScalar";
+        SchemaScalarType scalar = SchemaScalarType.register(
+                tag, Byte.BYTES, (buffer, order) -> buffer.readUnsignedByte(),
+                (buffer, order, value) -> buffer.writeByte((Integer) value));
+        assertSame(scalar, parseStruct("<" + tag + " name='v'/>").fields().getFirst().scalarType());
+    }
+
+    @Test
+    public void wrapsMalformedXmlWithItsLocationAndCause()
+    {
+        StructDefinitionException failure = assertThrows(StructDefinitionException.class,
+                () -> parse("<structs namespace='x'><struct name='S'></structs>"));
+        assertTrue(failure.getMessage().contains("edge.xml"));
+        assertTrue(failure.getCause() instanceof SAXParseException);
+    }
+
+    @Test
+    public void ignoresWhitespaceAndCommentsInFieldsButRejectsCdataValues()
+    {
+        Schema parsed = parseStruct("<int32_t name='v'>  <!-- comment --><![CDATA[  ]]></int32_t>");
+        assertEquals("v", parsed.fields().getFirst().name());
+
+        StructDefinitionException rejected = assertThrows(StructDefinitionException.class,
+                () -> parseStruct("<int32_t name='v'><![CDATA[42]]></int32_t>"));
+        assertTrue(rejected.getMessage().contains("field elements cannot contain elements or values"));
+    }
+
+    @Test
+    public void missingBundledDtdDoesNotFallBackToExternalLookup()
+    {
+        Thread thread = Thread.currentThread();
+        ClassLoader original = thread.getContextClassLoader();
+        ClassLoader withoutDtd = new ClassLoader(original) {
+            @Override
+            public InputStream getResourceAsStream(String name)
+            {
+                return name.equals(XmlSchemaParser.DTD_RESOURCE) ? null : super.getResourceAsStream(name);
+            }
+        };
+        String xml = """
+                <!DOCTYPE structs SYSTEM "nettyx-test:/struct-config.dtd">
+                <structs namespace="x"><struct name="S"/></structs>
+                """;
+        try {
+            thread.setContextClassLoader(withoutDtd);
+            assertNotNull(parse(xml).get("x.S"));
+        }
+        finally {
+            thread.setContextClassLoader(original);
+        }
+    }
+
+    @Test
+    public void dtdResolverSuppliesEmptyInputForAbsentOrUnrecognizedIdentifiers() throws Exception
+    {
+        // The SAX parser only invokes the resolver when an external identifier is present.
+        Method resolverFactory = XmlSchemaParser.class.getDeclaredMethod("schemaDtdResolver");
+        resolverFactory.setAccessible(true);
+        EntityResolver resolver = (EntityResolver) resolverFactory.invoke(null);
+        assertEquals(-1, resolver.resolveEntity(null, null).getCharacterStream().read());
+        assertEquals(-1, resolver.resolveEntity(null, "nettyx-test:/unrecognized.dtd").getCharacterStream().read());
+    }
+
+    @Test
+    public void parsesWithBothTheJdkProviderAndAProviderThatRejectsAnOptionalSetting()
+    {
+        String property = DocumentBuilderFactory.class.getName();
+        String original = System.getProperty(property);
+        try {
+            List<Class<?>> providers = List.of(DocumentBuilderFactory.newDefaultInstance().getClass(),
+                                               LimitedDocumentBuilderFactory.class);
+            for (Class<?> provider : providers) {
+                System.setProperty(property, provider.getName());
+                assertEquals("v", parseStruct("<bool name='v'/>").fields().getFirst().name());
+            }
+        }
+        finally {
+            if (original == null) System.clearProperty(property);
+            else System.setProperty(property, original);
+        }
+    }
+
+    @Test
+    public void distinguishesUnknownTagsFromStructReferences()
+    {
+        StructDefinitionException unknown = assertThrows(StructDefinitionException.class,
+                () -> parseStruct("<unknown_scalar name='v'/>"));
+        assertTrue(unknown.getMessage().contains("<unknown_scalar>"));
+        assertTrue(unknown.getMessage().contains("x.S"));
+
+        StructDefinitionException misplaced = assertThrows(StructDefinitionException.class,
+                () -> parseStruct("<int32_t name='v' struct='Child'/>"));
+        assertTrue(misplaced.getMessage().contains("only <ref> can declare [struct]"));
+    }
+
+    public static final class LimitedDocumentBuilderFactory extends DocumentBuilderFactory
+    {
+        private final DocumentBuilderFactory delegate = DocumentBuilderFactory.newDefaultInstance();
+
+        @Override
+        public DocumentBuilder newDocumentBuilder() throws ParserConfigurationException
+        {
+            return delegate.newDocumentBuilder();
+        }
+
+        @Override
+        public void setAttribute(String name, Object value)
+        {
+            delegate.setAttribute(name, value);
+        }
+
+        @Override
+        public Object getAttribute(String name)
+        {
+            return delegate.getAttribute(name);
+        }
+
+        @Override
+        public void setFeature(String name, boolean value) throws ParserConfigurationException
+        {
+            throw new ParserConfigurationException("Feature unsupported by test provider");
+        }
+
+        @Override
+        public boolean getFeature(String name) throws ParserConfigurationException
+        {
+            return delegate.getFeature(name);
+        }
+    }
+
+    private static Schema parseStruct(String fields)
+    {
+        return parse("<structs namespace='x'><struct name='S'>" + fields + "</struct></structs>").get("x.S");
+    }
+
+    private static Map<String, Schema> parse(String xml)
     {
         return new XmlSchemaParser().parse("edge.xml", new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
     }

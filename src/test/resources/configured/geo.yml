@@ -4,6 +4,6 @@ structs:
     endian: BE
     fields:
       - name: longitude
-        type: CInt
+        type: int32_t
       - name: latitude
-        type: CInt
+        type: int32_t

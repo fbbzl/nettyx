@@ -1,7 +1,7 @@
 package org.fz.nettyx.serializer.struct.accessor;
 
 import org.fz.nettyx.beanmodel.support.BigEndianLeaf;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.fz.nettyx.serializer.struct.StructContext;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.junit.Test;
@@ -67,7 +67,7 @@ public class StructContextScannerTest {
 
     @Test
     public void constructionDoesNotCallContextSubclassScanningMethods() {
-        new CallbackContext();
+        assertNotNull(new CallbackContext());
     }
 
     private static Class<?> scannerClass() throws ClassNotFoundException {

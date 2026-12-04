@@ -23,7 +23,7 @@ public class SchemaParserEdgeCoverageTest
     public void acceptsNativeEndianAndSchemaArrays()
     {
         String json = "{\"namespace\":\"edge\",\"structs\":["
-                      + "{\"name\":\"Point\",\"endian\":\"NATIVE\",\"fields\":[{\"name\":\"x\",\"type\":\"CInt\"}]},"
+                      + "{\"name\":\"Point\",\"endian\":\"NATIVE\",\"fields\":[{\"name\":\"x\",\"type\":\"int32_t\"}]},"
                       + "{\"name\":\"Line\",\"fields\":[{\"name\":\"points\",\"struct\":\"Point\",\"array\":\"2\"}]}]}";
 
         assertEquals(2, new JsonSchemaParser().parse("native.json", input(json)).size());
@@ -39,7 +39,7 @@ public class SchemaParserEdgeCoverageTest
         assertParseError("{\"structs\":[]}");
         assertParseError("{\"namespace\":\"x\",\"unknown\":1}");
         assertParseError("{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"unknown\":1}]}");
-        assertParseError("{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":[{\"type\":\"CInt\"}]}]}");
+        assertParseError("{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":[{\"type\":\"int32_t\"}]}]}");
         assertParseError("{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":\"not-an-array\"}]}");
         assertParseError("{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":[{\"name\":\"f\",\"type\":[] }]}]}");
     }
@@ -49,20 +49,20 @@ public class SchemaParserEdgeCoverageTest
     {
         String[] invalid = {
                 "{\"name\":\"f\"}",
-                "{\"name\":\"f\",\"type\":\"CInt\",\"struct\":\"P\"}",
+                "{\"name\":\"f\",\"type\":\"int32_t\",\"struct\":\"P\"}",
                 "{\"name\":\"f\",\"struct\":\"P\",\"charset\":\"UTF-8\"}",
                 "{\"name\":\"f\",\"struct\":\"P\",\"length\":\"1\"}",
-                "{\"name\":\"f\",\"type\":\"char\"}",
-                "{\"name\":\"f\",\"type\":\"char\",\"length\":\"1\",\"array\":\"1\"}",
-                "{\"name\":\"f\",\"type\":\"byte\"}",
-                "{\"name\":\"f\",\"type\":\"byte\",\"length\":\"1\",\"array\":\"1\"}",
-                "{\"name\":\"f\",\"type\":\"CInt\",\"charset\":\"UTF-8\"}",
-                "{\"name\":\"f\",\"type\":\"CInt\",\"length\":\"1\"}",
-                "{\"name\":\"f\",\"type\":\"char\",\"length\":\"0\"}",
-                "{\"name\":\"f\",\"type\":\"CInt\",\"array\":\"0\"}",
-                "{\"name\":\"f\",\"type\":\"char\",\"length\":\"1\",\"charset\":\"no-such-charset\"}",
-                "{\"name\":\"f\",\"type\":\"CInt\",\"array\":\"no\"}",
-                "{\"name\":\"f\",\"type\":\"CInt\",\"array\":\"*\",\"extra\":1}"
+                "{\"name\":\"f\",\"type\":\"string\"}",
+                "{\"name\":\"f\",\"type\":\"string\",\"length\":\"1\",\"array\":\"1\"}",
+                "{\"name\":\"f\",\"type\":\"bytes\"}",
+                "{\"name\":\"f\",\"type\":\"bytes\",\"length\":\"1\",\"array\":\"1\"}",
+                "{\"name\":\"f\",\"type\":\"int32_t\",\"charset\":\"UTF-8\"}",
+                "{\"name\":\"f\",\"type\":\"int32_t\",\"length\":\"1\"}",
+                "{\"name\":\"f\",\"type\":\"string\",\"length\":\"0\"}",
+                "{\"name\":\"f\",\"type\":\"int32_t\",\"array\":\"0\"}",
+                "{\"name\":\"f\",\"type\":\"string\",\"length\":\"1\",\"charset\":\"no-such-charset\"}",
+                "{\"name\":\"f\",\"type\":\"int32_t\",\"array\":\"no\"}",
+                "{\"name\":\"f\",\"type\":\"int32_t\",\"array\":\"*\",\"extra\":1}"
         };
         for (String field : invalid) {
             String json = "{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":[" + field + "]}]}";
@@ -81,20 +81,20 @@ public class SchemaParserEdgeCoverageTest
     public void rejectsDuplicateFieldNamesAcrossSchemaFormats()
     {
         String json = "{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":["
-                      + "{\"name\":\"id\",\"type\":\"CuChar\"},"
-                      + "{\"name\":\"id\",\"type\":\"CInt\"}]}]}";
+                      + "{\"name\":\"id\",\"type\":\"uint8_t\"},"
+                      + "{\"name\":\"id\",\"type\":\"int32_t\"}]}]}";
         String yaml = """
                 namespace: x
                 structs:
                   - name: S
                     fields:
                       - name: id
-                        type: CuChar
+                        type: uint8_t
                       - name: id
-                        type: CInt
+                        type: int32_t
                 """;
         String xml = "<structs namespace=\"x\"><struct name=\"S\">"
-                     + "<field name=\"id\" type=\"CuChar\"/><field name=\"id\" type=\"CInt\"/>"
+                     + "<uint8_t name=\"id\"/><int32_t name=\"id\"/>"
                      + "</struct></structs>";
 
         assertDuplicateFieldNameRejected(() -> new JsonSchemaParser().parse("duplicate.json", input(json)));
@@ -107,13 +107,15 @@ public class SchemaParserEdgeCoverageTest
     {
         String xml = """
                 <structs namespace="x"><struct name="S">
-                    <field name="payload" type="CuChar" array="*"/>
-                    <field name="checksum" type="CuChar" %s/>
+                    <uint8_t name="payload" array="*"/>
+                    <uint8_t name="checksum" %s/>
                 </struct></structs>
                 """;
+        XmlSchemaParser parser = new XmlSchemaParser();
         for (String tail : new String[]{"", "array=\"*\""}) {
+            ByteArrayInputStream stream = input(xml.formatted(tail));
             StructDefinitionException error = assertThrows(StructDefinitionException.class,
-                    () -> new XmlSchemaParser().parse("tail.xml", input(xml.formatted(tail))));
+                    () -> parser.parse("tail.xml", stream));
             assertTrue(error.getMessage().contains("payload"));
             assertTrue(error.getMessage().contains("x.S"));
         }
@@ -123,14 +125,15 @@ public class SchemaParserEdgeCoverageTest
     public void acceptsExplicitCharset()
     {
         String json = "{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":["
-                      + "{\"name\":\"text\",\"type\":\"char\",\"length\":\"4\",\"charset\":\"UTF-16\"}]}]}";
+                      + "{\"name\":\"text\",\"type\":\"string\",\"length\":\"4\",\"charset\":\"UTF-16\"}]}]}";
         assertEquals(1, new JsonSchemaParser().parse("charset.json", input(json)).size());
     }
 
     private static void assertParseError(String json)
     {
-        assertThrows(StructDefinitionException.class,
-                     () -> new JsonSchemaParser().parse("edge.json", input(json)));
+        JsonSchemaParser parser = new JsonSchemaParser();
+        ByteArrayInputStream stream = input(json);
+        assertThrows(StructDefinitionException.class, () -> parser.parse("edge.json", stream));
     }
 
     private static void assertDuplicateFieldNameRejected(Runnable parse)

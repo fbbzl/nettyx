@@ -3,12 +3,14 @@ package org.fz.nettyx.handler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.Test;
 
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.Assert.*;
@@ -121,15 +123,21 @@ public class ChannelInterceptorTest {
     public void allOutboundStateAndForwardingHelpersAreExecutable() {
         CapturingOutbound capture = new CapturingOutbound();
         ExposedOutbound interceptor = new ExposedOutbound();
-        EmbeddedChannel channel = new EmbeddedChannel(capture, interceptor);
-        ChannelHandlerContext ctx = channel.pipeline().context(interceptor);
-        int initialCalls = capture.calls;
+        EmbeddedChannel channel = EmbeddedChannel.builder().hasDisconnect(true).handlers(capture, interceptor).build();
+        try {
+            ChannelHandlerContext ctx = channel.pipeline().context(interceptor);
+            int initialCalls = capture.operations.size();
 
-        interceptor.exercise(ctx);
+            interceptor.exercise(ctx);
 
-        assertTrue(interceptor.isNotFreed());
-        assertEquals(16, capture.calls - initialCalls);
-        channel.finishAndReleaseAll();
+            assertTrue(interceptor.isNotFreed());
+            assertEquals(List.of("bind", "bind", "connect", "connect", "disconnect", "disconnect",
+                                 "close", "close", "deregister", "deregister", "read", "read",
+                                 "write", "write", "flush", "flush"),
+                         capture.operations.subList(initialCalls, capture.operations.size()));
+        } finally {
+            channel.finishAndReleaseAll();
+        }
     }
 
     @Test
@@ -142,10 +150,10 @@ public class ChannelInterceptorTest {
         channel.pipeline().addLast("outbound", outbound);
         ChannelHandlerContext context = channel.pipeline().context("inbound");
 
-        assertNull(ChannelInterceptor.getInterceptor(channel.pipeline(), "plain"));
-        assertNull(ChannelInterceptor.getInterceptor(channel.pipeline(), BlockingInbound.class));
-        assertThrows(RuntimeException.class,
-                     () -> ChannelInterceptor.getInterceptor(channel.pipeline(), String.class));
+        ChannelPipeline pipeline = channel.pipeline();
+        assertNull(ChannelInterceptor.getInterceptor(pipeline, "plain"));
+        assertNull(ChannelInterceptor.getInterceptor(pipeline, BlockingInbound.class));
+        assertThrows(RuntimeException.class, () -> ChannelInterceptor.getInterceptor(pipeline, String.class));
 
         ChannelInterceptor.free(channel, ChannelInterceptor.InboundInterceptor.class);
         ChannelInterceptor.free(context, "outbound");
@@ -226,7 +234,9 @@ public class ChannelInterceptorTest {
      */
     private static final class ExceptionSink extends ChannelInboundHandlerAdapter {
         @Override
-        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
+        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+            // Stop the test exceptions here so EmbeddedChannel does not rethrow them.
+        }
     }
 
     /**
@@ -267,53 +277,53 @@ public class ChannelInterceptorTest {
      * @since 2026-07-29
      */
     private static final class CapturingOutbound extends ChannelOutboundHandlerAdapter {
-        private int calls;
+        private final List<String> operations = new ArrayList<>();
 
         @Override
         public void bind(ChannelHandlerContext ctx, SocketAddress localAddress, ChannelPromise promise) {
-            calls++;
+            operations.add("bind");
             promise.setSuccess();
         }
 
         @Override
         public void connect(ChannelHandlerContext ctx, SocketAddress remoteAddress,
                             SocketAddress localAddress, ChannelPromise promise) {
-            calls++;
+            operations.add("connect");
             promise.setSuccess();
         }
 
         @Override
         public void disconnect(ChannelHandlerContext ctx, ChannelPromise promise) {
-            calls++;
+            operations.add("disconnect");
             promise.setSuccess();
         }
 
         @Override
         public void close(ChannelHandlerContext ctx, ChannelPromise promise) {
-            calls++;
+            operations.add("close");
             promise.setSuccess();
         }
 
         @Override
         public void deregister(ChannelHandlerContext ctx, ChannelPromise promise) {
-            calls++;
+            operations.add("deregister");
             promise.setSuccess();
         }
 
         @Override
         public void read(ChannelHandlerContext ctx) {
-            calls++;
+            operations.add("read");
         }
 
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
-            calls++;
+            operations.add("write");
             promise.setSuccess();
         }
 
         @Override
         public void flush(ChannelHandlerContext ctx) {
-            calls++;
+            operations.add("flush");
         }
     }
 }

@@ -228,11 +228,9 @@ public class EscapeCodecTest {
         assertEquals(1, map.size());
         real.release();
         replacement.release();
-        assertThrows(IllegalArgumentException.class, () -> {
-            EscapeMap conflicting = new EscapeMap();
-            conflicting.putHex("01", "02");
-            conflicting.putHex("03", "01");
-        });
+        EscapeMap conflicting = new EscapeMap();
+        conflicting.putHex("01", "02");
+        assertThrows(IllegalArgumentException.class, () -> conflicting.putHex("03", "01"));
     }
 
     @Test
@@ -439,8 +437,9 @@ public class EscapeCodecTest {
         EscapeMap configured = new EscapeMap();
         configured.putHex("01", "42");
         assertThrows(IllegalArgumentException.class, () -> new EscapeCodec(empty));
-        assertThrows(IllegalArgumentException.class, () ->
-                new EscapeCodec(new EscapeCodec.EscapeDecoder(configured), new EscapeCodec.EscapeEncoder(empty)));
+        EscapeCodec.EscapeDecoder decoder = new EscapeCodec.EscapeDecoder(configured);
+        EscapeCodec.EscapeEncoder encoder = new EscapeCodec.EscapeEncoder(empty);
+        assertThrows(IllegalArgumentException.class, () -> new EscapeCodec(decoder, encoder));
     }
 
     @Test

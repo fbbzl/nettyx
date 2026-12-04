@@ -5,12 +5,12 @@
       "name": "Device",
       "endian": "LE",
       "fields": [
-        { "name": "id", "type": "CInt" },
-        { "name": "speed", "type": "CuShort" },
-        { "name": "temperature", "type": "CDouble" },
-        { "name": "name", "type": "char", "length": 8 },
-        { "name": "raw", "type": "byte", "length": 2 },
-        { "name": "values", "type": "CShort", "array": 3 },
+        { "name": "id", "type": "int32_t" },
+        { "name": "speed", "type": "uint16_t" },
+        { "name": "temperature", "type": "double" },
+        { "name": "name", "type": "string", "length": 8 },
+        { "name": "raw", "type": "bytes", "length": 2 },
+        { "name": "values", "type": "int16_t", "array": 3 },
         { "name": "gps", "struct": "geo.GpsPoint" }
       ]
     },
@@ -18,8 +18,8 @@
       "name": "Flexible",
       "endian": "BE",
       "fields": [
-        { "name": "head", "type": "CuChar" },
-        { "name": "tail", "type": "CuShort", "array": "*" }
+        { "name": "head", "type": "uint8_t" },
+        { "name": "tail", "type": "uint16_t", "array": "*" }
       ]
     },
     {

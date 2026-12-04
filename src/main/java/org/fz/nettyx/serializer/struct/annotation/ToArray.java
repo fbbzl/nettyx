@@ -1,6 +1,7 @@
 package org.fz.nettyx.serializer.struct.annotation;
 
 import io.netty.buffer.ByteBuf;
+import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.StructFieldHandlerException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructContext;
@@ -68,7 +69,7 @@ public @interface ToArray {
         {
             Type componentType = getComponentType(root, fieldType);
 
-            if (componentType == Object.class) throw new TypeJudgmentException(field);
+            Throws.ifTrue(componentType == Object.class, () -> new TypeJudgmentException(field.wrapped()));
 
             int length = toArray.length();
 
@@ -90,7 +91,7 @@ public @interface ToArray {
         {
             Type componentType = getComponentType(root, fieldType);
 
-            if (componentType == Object.class) throw new TypeJudgmentException(field);
+            Throws.ifTrue(componentType == Object.class, () -> new TypeJudgmentException(field.wrapped()));
 
             int length = toArray.length();
 

@@ -4,6 +4,6 @@ structs:
     endian: LE
     fields:
       - name: id
-        type: CInt
+        type: int32_t
       - name: flags
-        type: CuShort
+        type: uint16_t

@@ -104,9 +104,11 @@ public class ActionsTest {
         EmbeddedChannel channel = new EmbeddedChannel(new ChannelInboundHandlerAdapter());
         ChannelHandlerContext ctx = channel.pipeline().firstContext();
         IllegalStateException failure = new IllegalStateException("callback failure");
+        RuntimeException cause = new RuntimeException();
+        ChannelExceptionAction action = (context, error) -> { throw failure; };
         try {
-            assertSame(failure, assertThrows(IllegalStateException.class, () ->
-                    Actions.invokeActionAndClose((context, cause) -> { throw failure; }, ctx, new RuntimeException())));
+            assertSame(failure, assertThrows(IllegalStateException.class,
+                                             () -> Actions.invokeActionAndClose(action, ctx, cause)));
             assertFalse(channel.isOpen());
         } finally {
             channel.finishAndReleaseAll();
@@ -114,20 +116,27 @@ public class ActionsTest {
     }
 
     @Test
-    public void predefinedNoOpActionsCanBeInvoked() {
-        EmbeddedChannel channel = new EmbeddedChannel();
-        ChannelHandlerContext ctx = channel.pipeline().firstContext();
-        ChannelPromise promise = channel.newPromise();
-        ChannelAction.DO_NOTHING.act(channel);
-        ChannelBindAction.DO_NOTHING.act(ctx, null, promise);
-        ChannelConnectAction.DO_NOTHING.act(ctx, null, null, promise);
-        ChannelEventAction.DO_NOTHING.act(ctx, "event");
-        ChannelExceptionAction.DO_NOTHING.act(ctx, new RuntimeException());
-        ChannelFutureAction.DO_NOTHING.act(promise);
-        ChannelHandlerContextAction.DO_NOTHING.act(ctx);
-        ChannelPromiseAction.DO_NOTHING.act(ctx, promise);
-        ChannelReadAction.DO_NOTHING.act(ctx, "message");
-        ChannelWriteAction.DO_NOTHING.act(ctx, "message", promise);
-        channel.finishAndReleaseAll();
+    public void predefinedNoOpActionsLeaveChannelAndPromiseUnchanged() {
+        EmbeddedChannel channel = new EmbeddedChannel(new ChannelInboundHandlerAdapter());
+        try {
+            ChannelHandlerContext ctx = channel.pipeline().firstContext();
+            ChannelPromise promise = channel.newPromise();
+            ChannelAction.DO_NOTHING.act(channel);
+            ChannelBindAction.DO_NOTHING.act(ctx, null, promise);
+            ChannelConnectAction.DO_NOTHING.act(ctx, null, null, promise);
+            ChannelEventAction.DO_NOTHING.act(ctx, "event");
+            ChannelExceptionAction.DO_NOTHING.act(ctx, new RuntimeException());
+            ChannelFutureAction.DO_NOTHING.act(promise);
+            ChannelHandlerContextAction.DO_NOTHING.act(ctx);
+            ChannelPromiseAction.DO_NOTHING.act(ctx, promise);
+            ChannelReadAction.DO_NOTHING.act(ctx, "message");
+            ChannelWriteAction.DO_NOTHING.act(ctx, "message", promise);
+
+            assertTrue(channel.isOpen());
+            assertFalse(promise.isDone());
+        }
+        finally {
+            channel.finishAndReleaseAll();
+        }
     }
 }

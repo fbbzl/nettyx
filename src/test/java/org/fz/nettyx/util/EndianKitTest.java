@@ -1,10 +1,19 @@
 package org.fz.nettyx.util;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.HexFormat;
+import java.util.function.Function;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 /**
  * Checks conversions between numeric values and byte sequences in both byte orders.
@@ -13,321 +22,279 @@ import static org.junit.Assert.*;
  * @version 1.0
  * @since 2024
  */
-public class EndianKitTest {
+@RunWith(Parameterized.class)
+public class EndianKitTest
+{
 
-    // ---- BE tests ----
+    private static final HexFormat HEX = HexFormat.of();
+    private static final BigInteger TWO_TO_64 = BigInteger.ONE.shiftLeft(Long.SIZE);
 
-    @Test
-    public void testBEShort() {
-        short val = 0x1234;
-        byte[] bytes = EndianKit.BE.fromShort(val);
-        assertArrayEquals(new byte[]{0x12, 0x34}, bytes);
-        assertEquals(val, EndianKit.BE.toShort(bytes));
-    }
+    private final EndianKit endian;
+    private final ByteOrder order;
+    private final ByteOrder oppositeOrder;
 
-    @Test
-    public void testBEInt() {
-        int val = 0x12345678;
-        byte[] bytes = EndianKit.BE.fromInt(val);
-        assertArrayEquals(new byte[]{0x12, 0x34, 0x56, 0x78}, bytes);
-        assertEquals(val, EndianKit.BE.toInt(bytes));
-    }
-
-    @Test
-    public void testBELong() {
-        long val = 0x1234567890ABCDEFL;
-        byte[] bytes = EndianKit.BE.fromLong(val);
-        assertEquals(val, EndianKit.BE.toLong(bytes));
-    }
-
-    @Test
-    public void testBEFloat() {
-        float val = 3.14f;
-        byte[] bytes = EndianKit.BE.fromFloat(val);
-        assertEquals(val, EndianKit.BE.toFloat(bytes), 0.0001f);
-    }
-
-    @Test
-    public void testBEDouble() {
-        double val = 3.1415926535;
-        byte[] bytes = EndianKit.BE.fromDouble(val);
-        assertEquals(val, EndianKit.BE.toDouble(bytes), 0.0000001);
-    }
-
-    // ---- LE tests ----
-
-    @Test
-    public void testLEShort() {
-        short val = 0x1234;
-        byte[] bytes = EndianKit.LE.fromShort(val);
-        assertArrayEquals(new byte[]{0x34, 0x12}, bytes);
-        assertEquals(val, EndianKit.LE.toShort(bytes));
-    }
-
-    @Test
-    public void testLEInt() {
-        int val = 0x12345678;
-        byte[] bytes = EndianKit.LE.fromInt(val);
-        assertArrayEquals(new byte[]{0x78, 0x56, 0x34, 0x12}, bytes);
-        assertEquals(val, EndianKit.LE.toInt(bytes));
-    }
-
-    @Test
-    public void testLELong() {
-        long val = 0x1234567890ABCDEFL;
-        byte[] bytes = EndianKit.LE.fromLong(val);
-        assertEquals(val, EndianKit.LE.toLong(bytes));
-    }
-
-    @Test
-    public void testLEFloat() {
-        float val = 3.14f;
-        byte[] bytes = EndianKit.LE.fromFloat(val);
-        assertEquals(val, EndianKit.LE.toFloat(bytes), 0.0001f);
-    }
-
-    @Test
-    public void testLEDouble() {
-        double val = 3.1415926535;
-        byte[] bytes = EndianKit.LE.fromDouble(val);
-        assertEquals(val, EndianKit.LE.toDouble(bytes), 0.0000001);
-    }
-
-    // ---- Cross-endian tests ----
-
-    @Test
-    public void testBEtoLEShort() {
-        short val = 0x1234;
-        byte[] beBytes = EndianKit.BE.fromShort(val);
-        short leVal = EndianKit.LE.toShort(beBytes);
-        assertEquals(0x3412, leVal);
-    }
-
-    @Test
-    public void testLEtoBEInt() {
-        int val = 0x12345678;
-        byte[] leBytes = EndianKit.LE.fromInt(val);
-        int beVal = EndianKit.BE.toInt(leBytes);
-        assertEquals(0x78563412, beVal);
-    }
-
-    // ---- Byte tests (same for both ends) ----
-
-    @Test
-    public void testByteValue() {
-        byte val = 0x7F;
-        byte[] bytes = EndianKit.BE.fromByteValue(val);
-        assertEquals(1, bytes.length);
-        assertEquals(val, bytes[0]);
-        assertEquals(val, EndianKit.BE.toByteValue(bytes));
-    }
-
-    // ---- Unsigned tests ----
-
-    @Test
-    public void testUnsignedShort() {
-        int val = 0xFFFF;
-        byte[] bytes = EndianKit.BE.fromUnsignedShort(val);
-        assertEquals(val, EndianKit.BE.toUnsignedShort(bytes));
-    }
-
-    @Test
-    public void testUnsignedInt() {
-        long val = 0xFFFFFFFFL;
-        byte[] bytes = EndianKit.BE.fromUnsignedInt(val);
-        assertEquals(val, EndianKit.BE.toUnsignedInt(bytes));
-    }
-
-    @Test
-    public void testUnsignedLong() {
-        BigInteger mask = BigInteger.ONE.shiftLeft(Long.SIZE).subtract(BigInteger.ONE);
-        BigInteger[] values = {
-                BigInteger.ZERO,
-                new BigInteger("1234567890ABCDEF", 16),
-                BigInteger.ONE.shiftLeft(Long.SIZE - 1),
-                mask,
-                BigInteger.ONE.shiftLeft(Long.SIZE).add(BigInteger.valueOf(0x1234))
+    @Parameterized.Parameters(name = "{0}")
+    public static Object[][] orders()
+    {
+        return new Object[][]{
+                {EndianKit.BE, ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN},
+                {EndianKit.LE, ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN}
         };
+    }
 
-        for (EndianKit endian : EndianKit.values()) {
-            for (BigInteger value : values) {
-                byte[] bytes = endian.fromUnsignedLong(value);
-                byte[] original = bytes.clone();
-                assertEquals(Long.BYTES, bytes.length);
-                assertEquals(value.and(mask), endian.toUnsignedLong(bytes));
-                assertArrayEquals(original, bytes);
-            }
-        }
-
-        BigInteger value = new BigInteger("0123456789ABCDEF", 16);
-        assertArrayEquals(new byte[]{0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD,
-                                     (byte) 0xEF}, EndianKit.BE.fromUnsignedLong(value));
-        assertArrayEquals(new byte[]{(byte) 0xEF, (byte) 0xCD, (byte) 0xAB, (byte) 0x89, 0x67, 0x45, 0x23,
-                                     0x01}, EndianKit.LE.fromUnsignedLong(value));
+    public EndianKitTest(EndianKit endian, ByteOrder order, ByteOrder oppositeOrder)
+    {
+        this.endian = endian;
+        this.order = order;
+        this.oppositeOrder = oppositeOrder;
     }
 
     @Test
-    public void testUnsignedLongIgnoresTrailingBytes() {
-        byte[] beBytes = {0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xAB, (byte) 0xCD, (byte) 0xEF,
-                          0x55};
-        byte[] leBytes = {(byte) 0xEF, (byte) 0xCD, (byte) 0xAB, (byte) 0x89, 0x67, 0x45, 0x23, 0x01,
-                          0x55};
-        BigInteger expected = new BigInteger("0123456789ABCDEF", 16);
-
-        assertEquals(expected, EndianKit.BE.toUnsignedLong(beBytes));
-        assertEquals(expected, EndianKit.LE.toUnsignedLong(leBytes));
-    }
-
-    // ---- Reverse tests ----
-
-    @Test
-    public void testReverseShort() {
-        short val = 0x1234;
-        short reversed = EndianKit.BE.reverseShort(val);
-        assertEquals(EndianKit.LE.toShort(EndianKit.BE.fromShort(val)), reversed);
-    }
-
-    @Test
-    public void testReverseInt() {
-        int val = 0x12345678;
-        int reversed = EndianKit.BE.reverseInt(val);
-        assertEquals(EndianKit.LE.toInt(EndianKit.BE.fromInt(val)), reversed);
-    }
-
-    @Test
-    public void testReverseLong() {
-        long val = 0x1234567890ABCDEFL;
-        long reversed = EndianKit.BE.reverseLong(val);
-        assertEquals(EndianKit.LE.toLong(EndianKit.BE.fromLong(val)), reversed);
-    }
-
-    // ---- fromNumber tests ----
-
-    @Test
-    public void testFromNumberBE() {
-        byte[] bytes = EndianKit.BE.fromNumber(0x12345678);
-        assertEquals(4, bytes.length);
-        assertEquals(0x12345678, EndianKit.BE.toInt(bytes));
-    }
-
-    @Test
-    public void testFromNumberWithAssignLength_BE() {
-        // Pad to 8 bytes from 4-byte int
-        byte[] bytes = EndianKit.BE.fromNumber(0x12345678, 8);
-        assertEquals(8, bytes.length);
-        // Big endian: zeros at front, value at end
-        assertEquals(0x12, bytes[4]);
-        assertEquals(0x34, bytes[5]);
-        assertEquals(0x56, bytes[6]);
-        assertEquals(0x78, bytes[7]);
-    }
-
-    @Test
-    public void testFromNumberWithAssignLength_LE() {
-        byte[] bytes = EndianKit.LE.fromNumber(0x12345678, 8);
-        assertEquals(8, bytes.length);
-        // Little endian: value at front, zeros at end
-        assertEquals(0x78, bytes[0]);
-        assertEquals(0x56, bytes[1]);
-        assertEquals(0x34, bytes[2]);
-        assertEquals(0x12, bytes[3]);
-    }
-
-    @Test
-    public void charsAndUnsignedValuesRoundTripInBothOrders() {
-        for (EndianKit endian : EndianKit.values()) {
-            assertEquals('\uABCD', endian.toChar(endian.fromChar('\uABCD')));
-            assertEquals(0xFF, endian.toUnsignedByte(endian.fromUnsignedByte((short) 0xFF)));
-            assertEquals(0xFEDC, endian.toUnsignedShort(endian.fromUnsignedShort(0xFEDC)));
-            assertEquals(0xFEDCBA98L, endian.toUnsignedInt(endian.fromUnsignedInt(0xFEDCBA98L)));
+    public void allBytePatternsMatchTheirSignedAndUnsignedValues()
+    {
+        for (short bits = 0; bits <= 0xff; bits++) {
+            byte[] bytes = {(byte) bits};
+            assertArrayEquals("signed byte bits " + bits, bytes, endian.fromByteValue((byte) bits));
+            assertEquals((byte) bits, endian.toByteValue(bytes));
+            assertArrayEquals("unsigned byte bits " + bits, bytes, endian.fromUnsignedByte(bits));
+            assertEquals(bits, endian.toUnsignedByte(bytes));
+            assertEquals(bits, endian.reverseUnsignedByte(bits));
         }
     }
 
     @Test
-    public void allReverseOperationsWorkInBothDirections() {
-        BigInteger unsignedLong = new BigInteger("FEDCBA9876543210", 16);
-        for (EndianKit endian : EndianKit.values()) {
-            EndianKit other = endian == EndianKit.BE ? EndianKit.LE : EndianKit.BE;
-            assertEquals(other.toUnsignedByte(endian.fromUnsignedByte((short) 0xAB)),
-                         endian.reverseUnsignedByte((short) 0xAB));
-            assertEquals(other.toShort(endian.fromShort((short) 0x8123)), endian.reverseShort((short) 0x8123));
-            assertEquals(other.toUnsignedShort(endian.fromUnsignedShort(0xFEDC)),
-                         endian.reverseUnsignedShort(0xFEDC));
-            assertEquals(other.toInt(endian.fromInt(0x81234567)), endian.reverseInt(0x81234567));
-            assertEquals(other.toUnsignedInt(endian.fromUnsignedInt(0xFEDCBA98L)),
-                         endian.reverseUnsignedInt(0xFEDCBA98L));
-            assertEquals(other.toLong(endian.fromLong(0x8123456789ABCDEFL)),
-                         endian.reverseLong(0x8123456789ABCDEFL));
-            assertEquals(other.toUnsignedLong(endian.fromUnsignedLong(unsignedLong)),
-                         endian.reverseUnsignedLong(unsignedLong));
-            assertEquals(other.toFloat(endian.fromFloat(123.25f)), endian.reverseFloat(123.25f), 0.0f);
-            assertEquals(other.toDouble(endian.fromDouble(123.25)), endian.reverseDouble(123.25), 0.0);
+    public void allShortAndCharPatternsMatchByteBuffer()
+    {
+        ByteBuffer expected = buffer(Short.BYTES);
+        byte[] bytes = expected.array();
+        ByteBuffer reversed = oppositeOrder(bytes);
+        for (int bits = 0; bits <= 0xffff; bits++) {
+            short signed = (short) bits;
+            expected.putShort(0, signed);
+            assertArrayEquals("signed short bits " + bits, bytes, endian.fromShort(signed));
+            assertEquals(signed, endian.toShort(bytes));
+            assertArrayEquals("unsigned short bits " + bits, bytes, endian.fromUnsignedShort(bits));
+            assertEquals(bits, endian.toUnsignedShort(bytes));
+            assertArrayEquals("char bits " + bits, bytes, endian.fromChar((char) bits));
+            assertEquals((char) bits, endian.toChar(bytes));
+
+            short reversedShort = reversed.getShort(0);
+            assertEquals(reversedShort, endian.reverseShort(signed));
+            assertEquals(Short.toUnsignedInt(reversedShort), endian.reverseUnsignedShort(bits));
         }
     }
 
     @Test
-    public void reverseOperationsPreserveTruncationAndFloatingPointBits() {
-        BigInteger unsignedLong = BigInteger.ONE.shiftLeft(Long.SIZE).add(new BigInteger("FEDCBA9876543210", 16));
-        int[] floatBits = {0, 0x80000000, 0x7F800000, 0x7FC00001, 0xFFC12345};
-        long[] doubleBits = {0L, 0x8000000000000000L, 0x7FF0000000000000L,
-                             0x7FF8000000000001L, 0xFFF8123456789ABCL};
+    public void intConversionsMatchByteBuffer()
+    {
+        for (int bits : new int[]{0, -1, Integer.MIN_VALUE, Integer.MAX_VALUE, 0x01234567, 0xfedcba98}) {
+            assertIntConversions(bits);
+        }
+        for (int bit = 0; bit < Integer.SIZE; bit++) {
+            assertIntConversions(1 << bit);
+            assertIntConversions(~(1 << bit));
+        }
+    }
 
-        for (EndianKit endian : EndianKit.values()) {
-            EndianKit other = endian == EndianKit.BE ? EndianKit.LE : EndianKit.BE;
-            assertEquals(other.toUnsignedByte(endian.fromUnsignedByte((short) -1)),
-                         endian.reverseUnsignedByte((short) -1));
-            assertEquals(other.toUnsignedShort(endian.fromUnsignedShort(0x1FEDC)),
-                         endian.reverseUnsignedShort(0x1FEDC));
-            assertEquals(other.toUnsignedInt(endian.fromUnsignedInt(0x1FEDCBA98L)),
-                         endian.reverseUnsignedInt(0x1FEDCBA98L));
-            assertEquals(other.toUnsignedLong(endian.fromUnsignedLong(unsignedLong)),
-                         endian.reverseUnsignedLong(unsignedLong));
+    private void assertIntConversions(int bits)
+    {
+        long unsigned = Integer.toUnsignedLong(bits);
+        byte[] bytes = buffer(Integer.BYTES).putInt(bits).array();
+        assertArrayEquals(bytes, endian.fromInt(bits));
+        assertEquals(bits, endian.toInt(bytes));
+        assertArrayEquals(bytes, endian.fromUnsignedInt(unsigned));
+        assertEquals(unsigned, endian.toUnsignedInt(bytes));
 
-            for (int bits : floatBits) {
-                float value = Float.intBitsToFloat(bits);
-                float expected = other.toFloat(endian.fromFloat(value));
-                assertEquals(Float.floatToRawIntBits(expected),
-                             Float.floatToRawIntBits(endian.reverseFloat(value)));
-            }
-            for (long bits : doubleBits) {
-                double value = Double.longBitsToDouble(bits);
-                double expected = other.toDouble(endian.fromDouble(value));
-                assertEquals(Double.doubleToRawLongBits(expected),
-                             Double.doubleToRawLongBits(endian.reverseDouble(value)));
-            }
+        int reversed = oppositeOrder(bytes).getInt();
+        assertEquals(reversed, endian.reverseInt(bits));
+        assertEquals(Integer.toUnsignedLong(reversed), endian.reverseUnsignedInt(unsigned));
+    }
+
+    @Test
+    public void longConversionsMatchByteBuffer()
+    {
+        for (long bits : new long[]{0L, -1L, Long.MIN_VALUE, Long.MAX_VALUE, 0x0123456789abcdefL,
+                                    0xfedcba9876543210L}) {
+            assertLongConversions(bits);
+        }
+        for (int bit = 0; bit < Long.SIZE; bit++) {
+            assertLongConversions(1L << bit);
+            assertLongConversions(~(1L << bit));
+        }
+    }
+
+    private void assertLongConversions(long bits)
+    {
+        BigInteger unsigned = unsignedLong(bits);
+        byte[] bytes = buffer(Long.BYTES).putLong(bits).array();
+        assertArrayEquals(bytes, endian.fromLong(bits));
+        assertEquals(bits, endian.toLong(bytes));
+        assertArrayEquals(bytes, endian.fromUnsignedLong(unsigned));
+        assertEquals(unsigned, endian.toUnsignedLong(bytes));
+
+        long reversed = oppositeOrder(bytes).getLong();
+        assertEquals(reversed, endian.reverseLong(bits));
+        assertEquals(unsignedLong(reversed), endian.reverseUnsignedLong(unsigned));
+    }
+
+    @Test
+    public void unsignedInputsKeepTheirLowBits()
+    {
+        for (short value : new short[]{0x01ab, -0x55}) {
+            assertArrayEquals(new byte[]{(byte) 0xab}, endian.fromUnsignedByte(value));
+            assertEquals(0xab, endian.reverseUnsignedByte(value));
+        }
+
+        byte[] shortBytes = buffer(Short.BYTES).putShort((short) 0xfedc).array();
+        for (int value : new int[]{0x1fedc, 0xfffffedc}) {
+            assertArrayEquals(shortBytes, endian.fromUnsignedShort(value));
+            assertEquals(0xdcfe, endian.reverseUnsignedShort(value));
+        }
+
+        byte[] intBytes = buffer(Integer.BYTES).putInt(0xfedcba98).array();
+        for (long value : new long[]{0x1fedcba98L, 0xfffffffffedcba98L}) {
+            assertArrayEquals(intBytes, endian.fromUnsignedInt(value));
+            assertEquals(0x98badcfeL, endian.reverseUnsignedInt(value));
+        }
+
+        BigInteger lowBits = new BigInteger("fedcba9876543210", 16);
+        byte[] longBytes = buffer(Long.BYTES).putLong(0xfedcba9876543210L).array();
+        for (BigInteger value : new BigInteger[]{lowBits.add(TWO_TO_64), lowBits.subtract(TWO_TO_64)}) {
+            assertArrayEquals(longBytes, endian.fromUnsignedLong(value));
+            assertEquals(new BigInteger("1032547698badcfe", 16), endian.reverseUnsignedLong(value));
         }
     }
 
     @Test
-    public void fromNumberSupportsEveryPrimitiveWrapper() {
-        Number[] values = {(byte) 1, (short) 0x0203, 0x04050607, 0x08090A0B0C0D0E0FL, 1.5f, 2.5d};
-        int[] lengths = {1, 2, 4, 8, 4, 8};
-        for (EndianKit endian : EndianKit.values()) {
-            for (int i = 0; i < values.length; i++) {
-                assertEquals(lengths[i], endian.fromNumber(values[i]).length);
-            }
-            assertThrows(UnsupportedOperationException.class, () -> endian.fromNumber(BigInteger.ONE));
+    public void floatConversionsPreserveRawBits()
+    {
+        // Include signed zero, subnormals, normal values, infinities and quiet NaN payloads.
+        int[] patterns = {0, 0x80000000, 0x00000001, 0x807fffff, 0x00800000, 0x7f7fffff, 0xc0490fdb,
+                          0x7f800000, 0xff800000, 0x7fc12345, 0xffc12345, 0x4523c1ff};
+        for (int bits : patterns) {
+            float value = Float.intBitsToFloat(bits);
+            byte[] bytes = buffer(Float.BYTES).putInt(bits).array();
+            assertArrayEquals(bytes, endian.fromFloat(value));
+            assertEquals(bits, Float.floatToRawIntBits(endian.toFloat(bytes)));
+            assertEquals(oppositeOrder(bytes).getInt(), Float.floatToRawIntBits(endian.reverseFloat(value)));
         }
     }
 
     @Test
-    public void assignedLengthsCanTruncateAndPad() {
-        assertArrayEquals(new byte[]{0x56, 0x78}, EndianKit.BE.fromNumber(0x12345678, 2));
-        assertArrayEquals(new byte[]{0, 0x12, 0x34}, EndianKit.BE.fromNumber((short) 0x1234, 3));
-        assertArrayEquals(new byte[]{0x78, 0x56}, EndianKit.LE.fromNumber(0x12345678, 2));
-        assertArrayEquals(new byte[]{0x34, 0x12, 0}, EndianKit.LE.fromNumber((short) 0x1234, 3));
+    public void doubleConversionsPreserveRawBits()
+    {
+        long[] patterns = {0L, 0x8000000000000000L, 0x0000000000000001L, 0x800fffffffffffffL,
+                           0x0010000000000000L, 0x7fefffffffffffffL, 0xc00921fb54442d18L,
+                           0x7ff0000000000000L, 0xfff0000000000000L, 0x7ff8123456789abcL,
+                           0xfff8123456789abcL, 0xbc9a78563412f8ffL};
+        for (long bits : patterns) {
+            double value = Double.longBitsToDouble(bits);
+            byte[] bytes = buffer(Double.BYTES).putLong(bits).array();
+            assertArrayEquals(bytes, endian.fromDouble(value));
+            assertEquals(bits, Double.doubleToRawLongBits(endian.toDouble(bytes)));
+            assertEquals(oppositeOrder(bytes).getLong(), Double.doubleToRawLongBits(endian.reverseDouble(value)));
+        }
     }
 
     @Test
-    public void conversionsRejectNullAndShortArrays() {
-        for (EndianKit endian : EndianKit.values()) {
-            assertThrows(IllegalArgumentException.class, () -> endian.toByteValue(null));
-            assertThrows(IllegalArgumentException.class, () -> endian.toShort(new byte[1]));
-            assertThrows(IllegalArgumentException.class, () -> endian.toChar(new byte[1]));
-            assertThrows(IllegalArgumentException.class, () -> endian.toInt(new byte[3]));
-            assertThrows(IllegalArgumentException.class, () -> endian.toLong(new byte[7]));
-            assertThrows(IllegalArgumentException.class, () -> endian.toFloat(new byte[3]));
-            assertThrows(IllegalArgumentException.class, () -> endian.toDouble(new byte[7]));
+    public void fromNumberEncodesEachSupportedWrapper()
+    {
+        assertArrayEquals(new byte[]{(byte) 0x81}, endian.fromNumber((byte) 0x81));
+        assertArrayEquals(buffer(Short.BYTES).putShort((short) 0x8123).array(), endian.fromNumber((short) 0x8123));
+        assertArrayEquals(buffer(Integer.BYTES).putInt(0x81234567).array(), endian.fromNumber(0x81234567));
+        assertArrayEquals(buffer(Long.BYTES).putLong(0x8123456789abcdefL).array(),
+                          endian.fromNumber(0x8123456789abcdefL));
+        assertArrayEquals(buffer(Float.BYTES).putFloat(-3.25f).array(), endian.fromNumber(-3.25f));
+        assertArrayEquals(buffer(Double.BYTES).putDouble(-123.625).array(), endian.fromNumber(-123.625));
+    }
+
+    @Test
+    public void fromNumberRejectsUnsupportedTypesAndNull()
+    {
+        assertThrows(UnsupportedOperationException.class, () -> endian.fromNumber(BigInteger.ONE));
+        assertThrows(UnsupportedOperationException.class, () -> endian.fromNumber(BigDecimal.ONE, Integer.BYTES));
+        assertThrows(UnsupportedOperationException.class, () -> endian.fromNumber(null));
+        assertThrows(UnsupportedOperationException.class, () -> endian.fromNumber(null, Integer.BYTES));
+    }
+
+    @Test
+    public void assignedWidthKeepsLowBytesAndPadsWithZeros()
+    {
+        int value = 0x89abcdef;
+        assertArrayEquals(new byte[0], endian.fromNumber(value, 0));
+        assertArrayEquals(wireBytes("cdef", "efcd"), endian.fromNumber(value, 2));
+        assertArrayEquals(wireBytes("89abcdef", "efcdab89"), endian.fromNumber(value, 4));
+        assertArrayEquals(wireBytes("0000000089abcdef", "efcdab8900000000"), endian.fromNumber(value, 8));
+    }
+
+    @Test
+    public void assignedWidthRejectsNegativeLength()
+    {
+        assertThrows(IllegalArgumentException.class, () -> endian.fromNumber(0x12345678, -1));
+    }
+
+    @Test
+    public void decodersUseOnlyTheRequiredPrefixWithoutChangingInput()
+    {
+        byte[] original = HEX.parseHex("fedcba987654321055aa");
+        byte[] input = original.clone();
+        ByteBuffer expected = ByteBuffer.wrap(original).order(order);
+        assertEquals(expected.get(0), endian.toByteValue(input));
+        assertEquals(Byte.toUnsignedInt(expected.get(0)), endian.toUnsignedByte(input));
+        assertEquals(expected.getShort(0), endian.toShort(input));
+        assertEquals(Short.toUnsignedInt(expected.getShort(0)), endian.toUnsignedShort(input));
+        assertEquals(expected.getChar(0), endian.toChar(input));
+        assertEquals(expected.getInt(0), endian.toInt(input));
+        assertEquals(Integer.toUnsignedLong(expected.getInt(0)), endian.toUnsignedInt(input));
+        assertEquals(expected.getLong(0), endian.toLong(input));
+        assertEquals(unsignedLong(expected.getLong(0)), endian.toUnsignedLong(input));
+        assertEquals(expected.getInt(0), Float.floatToRawIntBits(endian.toFloat(input)));
+        assertEquals(expected.getLong(0), Double.doubleToRawLongBits(endian.toDouble(input)));
+        assertArrayEquals(original, input);
+    }
+
+    @Test
+    public void decodersRejectNullAndArraysShorterThanTheirWidth()
+    {
+        assertRejectsShortInput(Byte.BYTES, endian::toByteValue);
+        assertRejectsShortInput(Byte.BYTES, endian::toUnsignedByte);
+        assertRejectsShortInput(Short.BYTES, endian::toShort);
+        assertRejectsShortInput(Short.BYTES, endian::toUnsignedShort);
+        assertRejectsShortInput(Character.BYTES, endian::toChar);
+        assertRejectsShortInput(Integer.BYTES, endian::toInt);
+        assertRejectsShortInput(Integer.BYTES, endian::toUnsignedInt);
+        assertRejectsShortInput(Long.BYTES, endian::toLong);
+        assertRejectsShortInput(Long.BYTES, endian::toUnsignedLong);
+        assertRejectsShortInput(Float.BYTES, endian::toFloat);
+        assertRejectsShortInput(Double.BYTES, endian::toDouble);
+    }
+
+    private static void assertRejectsShortInput(int width, Function<byte[], ?> decode)
+    {
+        assertThrows(IllegalArgumentException.class, () -> decode.apply(null));
+        for (int length = 0; length < width; length++) {
+            byte[] input = new byte[length];
+            assertThrows(IllegalArgumentException.class, () -> decode.apply(input));
         }
+    }
+
+    private ByteBuffer buffer(int width)
+    {
+        return ByteBuffer.allocate(width).order(order);
+    }
+
+    private ByteBuffer oppositeOrder(byte[] bytes)
+    {
+        return ByteBuffer.wrap(bytes).order(oppositeOrder);
+    }
+
+    private byte[] wireBytes(String bigEndian, String littleEndian)
+    {
+        return HEX.parseHex(endian == EndianKit.BE ? bigEndian : littleEndian);
+    }
+
+    private static BigInteger unsignedLong(long bits)
+    {
+        return new BigInteger(Long.toUnsignedString(bits));
     }
 }

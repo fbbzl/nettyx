@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.missingsetter;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 
 /**
  * Omits the setter for a struct field to exercise accessor validation.

@@ -2,7 +2,7 @@ package org.fz.nettyx.codec.model;
 
 import lombok.Data;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 
 /**
  * Uses a wildcard basic type to exercise rejection of an unresolved field type.

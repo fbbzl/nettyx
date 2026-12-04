@@ -9,8 +9,8 @@ import org.fz.nettyx.codec.model.RecursiveGeneric;
 import org.fz.nettyx.codec.model.WildcardGeneric;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.junit.Test;
 
 import java.nio.ByteOrder;

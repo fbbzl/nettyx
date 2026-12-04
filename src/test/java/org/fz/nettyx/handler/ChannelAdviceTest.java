@@ -102,7 +102,9 @@ public class ChannelAdviceTest {
                 .whenExceptionCaught((ctx, error) -> calls.incrementAndGet());
         channel.pipeline().addLast(new ChannelInboundHandlerAdapter() {
             @Override
-            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
+            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                // Consume the test exception so EmbeddedChannel does not report it during cleanup.
+            }
         });
         channel.pipeline().addFirst("advice", advice);
         ChannelHandlerContext ctx = channel.pipeline().context(advice);

@@ -10,8 +10,9 @@ import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.Serializer;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
+import org.fz.nettyx.serializer.struct.StructContext.StructRegistration;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -20,6 +21,7 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.fz.nettyx.serializer.struct.StructContext.STRUCT_REGISTRATION_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
 
 /**
@@ -160,12 +162,19 @@ public final class StructSerializer implements Serializer {
 
     private StructAccessor requireAccessor(Type structType, String operation)
     {
-        StructDefinition structDef = getStructDefinition(structType);
-        if (structDef == null)
-            throw new StructDefinitionException("struct definition can not be null when " + operation
-                                                + ", root type: [" + structType + "]");
-        validateRootLayout(structType);
-        return StructAccessorFactory.get(structDef);
+        if (structType instanceof Class<?> clazz) {
+            StructRegistration registration = STRUCT_REGISTRATION_CACHE.get(clazz);
+            if (registration != null) return registration.accessor();
+        }
+        else {
+            StructDefinition definition = getStructDefinition(structType);
+            if (definition != null) {
+                validateRootLayout(structType);
+                return StructAccessorFactory.get(definition);
+            }
+        }
+        throw new StructDefinitionException("struct definition can not be null when " + operation
+                                            + ", root type: [" + structType + "]");
     }
 
     private void validateRootLayout(Type structType)
@@ -285,12 +294,9 @@ public final class StructSerializer implements Serializer {
         }
 
         for (int i = 0; i < (flexible ? basicArray.length : length); i++) {
-            if (i < basicArray.length) {
-                Basic<?> basic = basicArray[i];
-                if (basic == null || basic.value() == null) writing.writeZero(elementBytesSize);
-                else                                        writeBasic(basic, byteOrder, writing);
-            }
-            else writing.writeZero(elementBytesSize);
+            Basic<?> basic = i < basicArray.length ? basicArray[i] : null;
+            if (basic == null || basic.value() == null) writing.writeZero(elementBytesSize);
+            else                                        writeBasic(basic, byteOrder, writing);
         }
     }
 
@@ -301,8 +307,9 @@ public final class StructSerializer implements Serializer {
             ByteBuf writing,
             boolean flexible)
     {
+        int defaultLength = flexible ? 0 : length;
         T[] structArray = structArrayValue == null
-                          ? ToArray.ToArrayHandler.newArray(elementType, flexible ? 0 : length)
+                          ? ToArray.ToArrayHandler.newArray(elementType, defaultLength)
                           : (T[]) structArrayValue;
 
         int writeCount = flexible ? structArray.length : length;

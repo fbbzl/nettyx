@@ -20,8 +20,8 @@ import org.fz.nettyx.serializer.struct.annotation.Ignore;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
-import org.fz.nettyx.serializer.basic.Basic;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -86,8 +86,9 @@ public class StructCoreCoverageTest {
 
             assertThrows(SerializeException.class,
                          () -> StructSerializer.toByteBuf(AccessorBean.class, null, classOutput));
+            Type unsupportedType = unknownType();
             assertThrows(TypeJudgmentException.class,
-                         () -> StructSerializer.toByteBuf(unknownType(), bean, classOutput));
+                         () -> StructSerializer.toByteBuf(unsupportedType, bean, classOutput));
         }
         finally {
             classOutput.release();
@@ -223,7 +224,8 @@ public class StructCoreCoverageTest {
         Type wildcard = ((ParameterizedType) WildcardHolder.class.getDeclaredField("values").getGenericType())
                 .getActualTypeArguments()[0];
         assertEquals(getStructDefinition(BigEndianLeaf.class), getStructDefinition(wildcard));
-        assertThrows(TypeJudgmentException.class, () -> getStructDefinition(unknownType()));
+        Type unsupportedType = unknownType();
+        assertThrows(TypeJudgmentException.class, () -> getStructDefinition(unsupportedType));
     }
 
     @Test
@@ -324,15 +326,15 @@ public class StructCoreCoverageTest {
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, AbstractCoverageStruct.class));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, null));
         StructScannerTestSupport.invoke("scanBasic", Set.class, Set.of(String.class, Basic.class));
+        Set<Class<?>> missingConstructor = Set.of(MissingConstructorBasic.class);
         assertThrows(SerializeException.class,
-                     () -> StructScannerTestSupport.invoke("scanBasic", Set.class,
-                                                          Set.of(MissingConstructorBasic.class)));
+                     () -> StructScannerTestSupport.invoke("scanBasic", Set.class, missingConstructor));
+        Set<Class<?>> abstractStruct = Set.of(AbstractCoverageStruct.class);
         assertThrows(SerializeException.class,
-                     () -> StructScannerTestSupport.invoke("scanStruct", Set.class,
-                                                          Set.of(AbstractCoverageStruct.class)));
+                     () -> StructScannerTestSupport.invoke("scanStruct", Set.class, abstractStruct));
+        Set<Class<?>> privateStruct = Set.of(InvalidNestedStructs.privateStructType());
         assertThrows(SerializeException.class,
-                     () -> StructScannerTestSupport.invoke("scanStruct", Set.class,
-                                                          Set.of(InvalidNestedStructs.privateStructType())));
+                     () -> StructScannerTestSupport.invoke("scanStruct", Set.class, privateStruct));
     }
 
     @Test
@@ -380,7 +382,8 @@ public class StructCoreCoverageTest {
         assertThrows(TypeJudgmentException.class, () -> generic.type(unrelatedParameterized));
         Type unrelatedClassHierarchy = new TypeToken<GenericPair<CInt, CInt>>() {}.getType();
         assertThrows(TypeJudgmentException.class, () -> generic.type(unrelatedClassHierarchy));
-        assertThrows(TypeJudgmentException.class, () -> generic.type(unknownType()));
+        Type unsupportedType = unknownType();
+        assertThrows(TypeJudgmentException.class, () -> generic.type(unsupportedType));
 
         GenericArrayType directArray = () -> BigEndianLeaf.class;
         assertEquals(getStructDefinition(BigEndianLeaf.class), getStructDefinition(directArray));
@@ -567,6 +570,8 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class StaticGetterBean {
+        // The test looks up this field to check that a static getter is rejected.
+        @SuppressWarnings("java:S1068")
         private CInt value;
         public static CInt getValue() { return null; }
         public void setValue(CInt value) { this.value = value; }
@@ -580,6 +585,8 @@ public class StructCoreCoverageTest {
      * @since 2026-07-29
      */
     public static class WrongGetterBean {
+        // The test compares this field's type with the getter's return type.
+        @SuppressWarnings("java:S1068")
         private CInt value;
         public String getValue() { return ""; }
         public void setValue(CInt value) { this.value = value; }
@@ -595,7 +602,9 @@ public class StructCoreCoverageTest {
     public static class StaticSetterBean {
         private CInt value;
         public CInt getValue() { return value; }
-        public static void setValue(CInt value) { }
+        public static void setValue(CInt value) {
+            // Property validation rejects the static setter before it can run.
+        }
     }
 
     /**
@@ -607,6 +616,7 @@ public class StructCoreCoverageTest {
      */
     public static class PrivateGetterBean {
         private CInt value;
+        @SuppressWarnings("java:S1144")
         private CInt getValue() { return value; }
         public void setValue(CInt value) { this.value = value; }
     }
@@ -621,6 +631,7 @@ public class StructCoreCoverageTest {
     public static class PrivateSetterBean {
         private CInt value;
         public CInt getValue() { return value; }
+        @SuppressWarnings("java:S1144")
         private void setValue(CInt value) { this.value = value; }
     }
 
@@ -647,6 +658,7 @@ public class StructCoreCoverageTest {
     public static class MultiParameterSetterBean {
         private CInt value;
         public CInt getValue() { return value; }
+        @SuppressWarnings("java:S1172")
         public void setValue(CInt value, int ignored) { this.value = value; }
     }
 

@@ -7,7 +7,6 @@ import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.serializer.Serializer;
 import org.fz.nettyx.serializer.schema.Schema.SchemaField;
-import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
 
 import java.lang.reflect.Array;
 import java.nio.ByteOrder;
@@ -99,7 +98,7 @@ public final class SchemaSerializer implements Serializer
     Object readField(SchemaField field, ByteOrder byteOrder, ByteBuf byteBuf)
     {
         return switch (field.kind()) {
-            case BASIC -> field.readBasicValue(byteBuf, byteOrder);
+            case SCALAR -> field.readScalar(byteBuf, byteOrder);
             case CHAR -> readCharString(field.length(), field.charset(), byteBuf);
             case BYTES -> readBytes(field.length(), byteBuf);
             case SCHEMA -> readSchema(context.require(field.resolvedSchemaRef()), byteBuf);
@@ -129,7 +128,7 @@ public final class SchemaSerializer implements Serializer
     private Object readArrayElement(SchemaField field, ByteOrder byteOrder, ByteBuf byteBuf)
     {
         return switch (field.elementKind()) {
-            case BASIC -> field.readBasicValue(byteBuf, byteOrder);
+            case SCALAR -> field.readScalar(byteBuf, byteOrder);
             case SCHEMA -> readSchema(context.require(field.resolvedSchemaRef()), byteBuf);
         };
     }
@@ -163,7 +162,7 @@ public final class SchemaSerializer implements Serializer
 
     void writeField(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
     {
-        if (field.kind() == SchemaField.Kind.BASIC) writeBasicValue(field, value, byteOrder, writing);
+        if (field.kind() == SchemaField.Kind.SCALAR) writeScalarValue(field, value, byteOrder, writing);
         else if (field.kind() == SchemaField.Kind.CHAR) writeCharString(field.length(), (String) value, field.charset(), writing);
         else if (field.kind() == SchemaField.Kind.BYTES) writeBytes(field.length(), (byte[]) value, writing);
         else if (field.kind() == SchemaField.Kind.SCHEMA)
@@ -191,14 +190,14 @@ public final class SchemaSerializer implements Serializer
 
     private void writeArrayElement(SchemaField field, Object element, ByteOrder byteOrder, ByteBuf writing)
     {
-        if (field.elementKind() == SchemaField.ElementKind.BASIC) writeBasicValue(field, element, byteOrder, writing);
+        if (field.elementKind() == SchemaField.ElementKind.SCALAR) writeScalarValue(field, element, byteOrder, writing);
         else writeSchema(context.require(field.resolvedSchemaRef()), (Map<String, Object>) element, writing);
     }
 
-    private void writeBasicValue(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
+    private void writeScalarValue(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
     {
-        if (value == null) writing.writeZero(BasicTypeResolver.sizeOf(field.basicType()));
-        else field.writeBasicValue(writing, byteOrder, value);
+        if (value == null) writing.writeZero(field.scalarType().width());
+        else field.writeScalar(writing, byteOrder, value);
     }
 
     private void writeCharString(int length, String value, Charset charset, ByteBuf writing)

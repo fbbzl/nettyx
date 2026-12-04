@@ -58,7 +58,7 @@ public final class SchemaView
     public byte getByte(String fieldName)
     {
         String expectedType = Type.BYTE_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Byte number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -67,7 +67,7 @@ public final class SchemaView
     public short getShort(String fieldName)
     {
         String expectedType = Type.SHORT_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Short number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -76,7 +76,7 @@ public final class SchemaView
     public int getInt(String fieldName)
     {
         String expectedType = Type.INT_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Integer number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -85,7 +85,7 @@ public final class SchemaView
     public long getLong(String fieldName)
     {
         String expectedType = Type.LONG_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Long number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -94,7 +94,7 @@ public final class SchemaView
     public BigInteger getBigInteger(String fieldName)
     {
         String expectedType = BigInteger.class.getTypeName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof BigInteger number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -103,7 +103,7 @@ public final class SchemaView
     public float getFloat(String fieldName)
     {
         String expectedType = Type.FLOAT_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Float number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -112,7 +112,7 @@ public final class SchemaView
     public double getDouble(String fieldName)
     {
         String expectedType = Type.DOUBLE_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Double number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -121,7 +121,7 @@ public final class SchemaView
     public boolean getBoolean(String fieldName)
     {
         String expectedType = Type.BOOLEAN_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Boolean bool) return bool;
         throw typeError(fieldName, expectedType, value);

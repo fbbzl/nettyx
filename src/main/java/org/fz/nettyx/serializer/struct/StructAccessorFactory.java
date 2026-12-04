@@ -4,9 +4,10 @@ import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
+import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
@@ -45,6 +46,7 @@ public final class StructAccessorFactory {
     private static final Type BYTE_ORDER_TYPE   = Type.getType(ByteOrder.class);
     private static final Type FIELD_TYPE        = Type.getType(StructField.class);
     private static final Type BASIC_ARRAY_TYPE  = Type.getType(Basic[].class);
+    private static final Type BYTE_ARRAY_TYPE    = Type.getType(byte[].class);
 
     private static final String OBJECT_INTERNAL              = OBJECT_TYPE.getInternalName();
     private static final String ARRAY_LIST_INTERNAL          = Type.getInternalName(ArrayList.class);
@@ -52,7 +54,8 @@ public final class StructAccessorFactory {
     private static final String CONTEXT_INTERNAL             = Type.getInternalName(StructContext.class);
     private static final String SERIALIZER_INTERNAL          = SERIALIZER_TYPE.getInternalName();
     private static final String BYTE_BUF_INTERNAL            = BYTE_BUF_TYPE.getInternalName();
-    private static final String FIELD_ACCESSOR_INTERNAL      = Type.getInternalName(StructFieldAccessor.class);
+    private static final String FIELD_ACCESSOR_INTERNAL      = Type.getInternalName(StructAccessor.FieldAccessor.class);
+    private static final String CHUNK_HANDLER_INTERNAL       = Type.getInternalName(Chunk.ChunkHandler.class);
     private static final String BASIC_INTERNAL               = Type.getInternalName(Basic.class);
     private static final String BYTE_ORDER_INTERNAL          = BYTE_ORDER_TYPE.getInternalName();
     private static final String SERIALIZE_EXCEPTION_INTERNAL = Type.getInternalName(SerializeException.class);
@@ -81,6 +84,11 @@ public final class StructAccessorFactory {
     private static final String WRITE_FIELD_DESCRIPTOR =
             Type.getMethodDescriptor(Type.VOID_TYPE, SERIALIZER_TYPE, REFLECT_TYPE, OBJECT_TYPE,
                                      REFLECT_TYPE, FIELD_TYPE, OBJECT_TYPE, BYTE_BUF_TYPE);
+
+    private static final String READ_CHUNK_DESCRIPTOR =
+            Type.getMethodDescriptor(BYTE_ARRAY_TYPE, BYTE_BUF_TYPE, Type.INT_TYPE);
+    private static final String WRITE_CHUNK_DESCRIPTOR =
+            Type.getMethodDescriptor(Type.VOID_TYPE, BYTE_ARRAY_TYPE, BYTE_BUF_TYPE, Type.INT_TYPE);
 
     private static final String NEW_STRUCT_DESCRIPTOR =
             Type.getMethodDescriptor(OBJECT_TYPE, REFLECT_TYPE);
@@ -126,17 +134,13 @@ public final class StructAccessorFactory {
 
         Map<Class<?>, StructAccessor> accessors = new HashMap<>(STRUCT_ACCESSOR_CACHE.get());
         int cachedSize = accessors.size();
-        try {
-            for (StructDefinition definition : definitions) {
-                if (!accessors.containsKey(definition.type())) {
-                    accessors.put(definition.type(), create(definition));
-                }
+        for (StructDefinition definition : definitions) {
+            if (!accessors.containsKey(definition.type())) {
+                accessors.put(definition.type(), create(definition));
             }
         }
-        finally {
-            if (accessors.size() != cachedSize) {
-                STRUCT_ACCESSOR_CACHE.set(Map.copyOf(accessors));
-            }
+        if (accessors.size() != cachedSize) {
+            STRUCT_ACCESSOR_CACHE.set(Map.copyOf(accessors));
         }
     }
 
@@ -272,14 +276,24 @@ public final class StructAccessorFactory {
         Annotation annotation = field.annotation();
         if (annotation instanceof ToArray toArray) {
             Class<?> componentClass = concreteComponentClass(field);
-            if (componentClass != null && Basic.class.isAssignableFrom(componentClass)) {
+            StructDefinition.Category category = classifyArrayElement(componentClass);
+            if (category == StructDefinition.Category.BASIC) {
                 addConcreteBasicArrayRead(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
-            if (componentClass != null && Struct.Endian.findStruct(componentClass) != null) {
+            if (category == StructDefinition.Category.STRUCT) {
                 addConcreteStructArrayRead(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
+        }
+
+        if (annotation instanceof Chunk chunk && isDirectChunk(field)) {
+            method.visitVarInsn(ALOAD, 5);
+            method.visitVarInsn(ALOAD, 4);
+            pushInt(method, chunk.length());
+            method.visitMethodInsn(INVOKESTATIC, CHUNK_HANDLER_INTERNAL, "readChunk", READ_CHUNK_DESCRIPTOR, false);
+            callSetter(method, structInternal, field, fieldType);
+            return;
         }
 
         method.visitVarInsn(ALOAD, 5);
@@ -332,14 +346,24 @@ public final class StructAccessorFactory {
         Annotation annotation = field.annotation();
         if (annotation instanceof ToArray toArray) {
             Class<?> componentClass = concreteComponentClass(field);
-            if (componentClass != null && Basic.class.isAssignableFrom(componentClass)) {
+            StructDefinition.Category category = classifyArrayElement(componentClass);
+            if (category == StructDefinition.Category.BASIC) {
                 addConcreteBasicArrayWrite(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
-            if (componentClass != null && Struct.Endian.findStruct(componentClass) != null) {
+            if (category == StructDefinition.Category.STRUCT) {
                 addConcreteStructArrayWrite(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
+        }
+
+        if (annotation instanceof Chunk chunk && isDirectChunk(field)) {
+            method.visitVarInsn(ALOAD, 6);
+            callGetter(method, structInternal, field, fieldType);
+            method.visitVarInsn(ALOAD, 5);
+            pushInt(method, chunk.length());
+            method.visitMethodInsn(INVOKESTATIC, CHUNK_HANDLER_INTERNAL, "writeChunk", WRITE_CHUNK_DESCRIPTOR, false);
+            return;
         }
 
         method.visitVarInsn(ALOAD, 6);
@@ -660,12 +684,15 @@ public final class StructAccessorFactory {
         if (isDirectBasic(field) || isDirectStruct(field)) return false;
         Annotation annotation = field.annotation();
         if (annotation instanceof ToArray) {
-            Class<?> componentClass = concreteComponentClass(field);
-            return componentClass == null
-                   || (!Basic.class.isAssignableFrom(componentClass)
-                       && Struct.Endian.findStruct(componentClass) == null);
+            return classifyArrayElement(concreteComponentClass(field)) == StructDefinition.Category.HANDLER;
         }
-        return true;
+        return !(annotation instanceof Chunk && isDirectChunk(field));
+    }
+
+    private static boolean isDirectChunk(StructField field) {
+        return field.wrapped().getType() == byte[].class
+               && StructContext.ANNOTATION_HANDLER_MAPPING_CACHE.get(Chunk.class) == Chunk.ChunkHandler.class
+               && field.handler().getClass() == Chunk.ChunkHandler.class;
     }
 
     private static boolean isDirectBasic(StructField field) {
@@ -683,6 +710,13 @@ public final class StructAccessorFactory {
     private static Class<?> concreteComponentClass(StructField field) {
         java.lang.reflect.Type fieldType = field.wrapped().getGenericType();
         return fieldType instanceof Class<?> fieldClass ? fieldClass.getComponentType() : null;
+    }
+
+    private static StructDefinition.Category classifyArrayElement(Class<?> componentClass) {
+        if (componentClass == null) return StructDefinition.Category.HANDLER;
+        if (Basic.class.isAssignableFrom(componentClass)) return StructDefinition.Category.BASIC;
+        return Struct.Endian.findStruct(componentClass) != null
+               ? StructDefinition.Category.STRUCT : StructDefinition.Category.HANDLER;
     }
 
     private static String byteOrderFieldName(ByteOrder byteOrder) {

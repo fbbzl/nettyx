@@ -2,6 +2,7 @@ package org.fz.nettyx.serializer.struct.annotation;
 
 import com.google.common.base.CharMatcher;
 import io.netty.buffer.ByteBuf;
+import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructFieldHandler;
@@ -115,10 +116,10 @@ public @interface ToCharSequence {
         public void doValid(ToCharSequence annotation, Field field)
         {
             Class<?> fieldType = field.getType();
-            if (!CharSequence.class.isAssignableFrom(fieldType) || !fieldType.isAssignableFrom(String.class))
-                throw new TypeJudgmentException("@ToCharSequence field must accept String values, but got [" + fieldType + "]");
-            if (annotation.bufferLength() < 0)
-                throw new IllegalArgumentException("char sequence buffer length must not be negative, but got [" + annotation.bufferLength() + "]");
+            Throws.ifFalse(CharSequence.class.isAssignableFrom(fieldType) && fieldType.isAssignableFrom(String.class),
+                           () -> new TypeJudgmentException("@ToCharSequence field must accept String values, but got [" + fieldType + "]"));
+            Throws.ifTrue(annotation.bufferLength() < 0,
+                          () -> "char sequence buffer length must not be negative, but got [" + annotation.bufferLength() + "]");
             if (!Charset.isSupported(annotation.charset())) {
                 throw new UnsupportedCharsetException("do not support charset [" + annotation.charset() + "]");
             }

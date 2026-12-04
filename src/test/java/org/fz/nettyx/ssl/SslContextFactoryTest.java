@@ -76,10 +76,11 @@ public class SslContextFactoryTest
                      () -> SslContextFactory.ONEWAY.getServerContext("missing-keystore", "pwd"));
         assertThrows(SecurityException.class,
                      () -> SslContextFactory.ONEWAY.getClientContext("missing-keystore", "pwd"));
+        char[] password = "pwd".toCharArray();
         assertThrows(SecurityException.class,
-                     () -> SslContextFactory.ONEWAY.getServerContext("missing-keystore", "pwd".toCharArray()));
+                     () -> SslContextFactory.ONEWAY.getServerContext("missing-keystore", password));
         assertThrows(SecurityException.class,
-                     () -> SslContextFactory.ONEWAY.getClientContext("missing-keystore", "pwd".toCharArray()));
+                     () -> SslContextFactory.ONEWAY.getClientContext("missing-keystore", password));
     }
 
     @Test
@@ -87,10 +88,13 @@ public class SslContextFactoryTest
     {
         assertThrows(SecurityException.class,
                      () -> SslContextFactory.TWOWAY.getContext("missing-keystore", "pwd"));
+        char[] keyPassword = "pwd".toCharArray();
+        char[] trustPassword = "pwd".toCharArray();
         assertThrows(SecurityException.class,
-                     () -> SslContextFactory.TWOWAY.getContext("missing-keystore", "pwd".toCharArray()));
+                     () -> SslContextFactory.TWOWAY.getContext("missing-keystore", keyPassword));
         assertThrows(SecurityException.class,
-                     () -> SslContextFactory.TWOWAY.getContext("missing-keystore", "pwd".toCharArray(), "missing-trust", "pwd".toCharArray()));
+                     () -> SslContextFactory.TWOWAY.getContext("missing-keystore", keyPassword,
+                                                               "missing-trust", trustPassword));
         assertThrows(SecurityException.class,
                      () -> SslContextFactory.TWOWAY.getServerContext("missing-keystore", "pwd", "missing-trust", "pwd"));
         assertThrows(SecurityException.class,

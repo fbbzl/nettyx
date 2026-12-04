@@ -1,16 +1,20 @@
 package org.fz.nettyx.serializer.struct;
 
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.codec.model.EmptyStruct;
 import org.fz.nettyx.codec.model.ProtectedConstructorStruct;
 import org.fz.nettyx.exception.SerializeException;
+import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Type;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -33,10 +37,32 @@ public class StructSerializerRobustnessTest {
     @Test
     public void serializeFailureDoesNotReleaseCallerBuffer()
     {
+        StructSerializer serializer = new StructSerializer(String.class);
         ByteBuf buffer = Unpooled.buffer();
         try {
             assertThrows(RuntimeException.class,
-                         () -> new StructSerializer(String.class).doSerialize("unsupported", buffer));
+                         () -> serializer.doSerialize("unsupported", buffer));
+            assertEquals(1, buffer.refCnt());
+        }
+        finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    public void unregisteredGenericRootIsRejectedWithoutChangingBuffer()
+    {
+        Type root = new TypeToken<List<String>>() {}.getType();
+        List<String> value = List.of("unsupported");
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            buffer.writeByte(0x42);
+            assertThrows(StructDefinitionException.class, () -> StructSerializer.toStruct(root, buffer));
+            assertThrows(StructDefinitionException.class, () -> StructSerializer.toByteBuf(root, value, buffer));
+
+            assertEquals(0, buffer.readerIndex());
+            assertEquals(1, buffer.writerIndex());
+            assertEquals(0x42, buffer.getUnsignedByte(0));
             assertEquals(1, buffer.refCnt());
         }
         finally {
@@ -86,11 +112,13 @@ public class StructSerializerRobustnessTest {
         Field chunkField = InvalidFields.class.getDeclaredField("chunk");
         Field textField = InvalidFields.class.getDeclaredField("text");
 
-        assertThrows(IllegalArgumentException.class,
-                     () -> new Chunk.ChunkHandler().doValid(chunkField.getAnnotation(Chunk.class), chunkField));
-        assertThrows(IllegalArgumentException.class,
-                     () -> new ToCharSequence.ToStringHandler()
-                             .doValid(textField.getAnnotation(ToCharSequence.class), textField));
+        var chunkHandler = new Chunk.ChunkHandler();
+        var textHandler  = new ToCharSequence.ToStringHandler();
+        Chunk chunk = chunkField.getAnnotation(Chunk.class);
+        ToCharSequence text = textField.getAnnotation(ToCharSequence.class);
+
+        assertThrows(IllegalArgumentException.class, () -> chunkHandler.doValid(chunk, chunkField));
+        assertThrows(IllegalArgumentException.class, () -> textHandler.doValid(text, textField));
     }
 
     @Test

@@ -2,38 +2,38 @@
 <!DOCTYPE structs PUBLIC "-//fbbzl//DTD Nettyx Struct Config 1.0//EN" "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd">
 <structs namespace="device">
     <struct name="Device" endian="LE">
-        <field name="id"          type="CInt"/>
-        <field name="speed"       type="CuShort"/>
-        <field name="temperature" type="CDouble"/>
-        <field name="name"        type="char" length="8"/>
-        <field name="raw"         type="byte" length="2"/>
-        <field name="values"      type="CShort" array="3"/>
-        <field name="gps"         struct="geo.GpsPoint"/>
+        <int32_t name="id"/>
+        <uint16_t name="speed"/>
+        <double name="temperature"/>
+        <string name="name" length="8"/>
+        <bytes name="raw" length="2"/>
+        <int16_t name="values" array="3"/>
+        <ref name="gps" struct="geo.GpsPoint"/>
     </struct>
     <struct name="BenchmarkDevice" endian="LE">
-        <field name="id"          type="CInt"/>
-        <field name="speed"       type="CuShort"/>
-        <field name="temperature" type="CDouble"/>
-        <field name="name"        type="char" length="8"/>
-        <field name="raw"         type="byte" length="2"/>
-        <field name="values"      type="CShort" array="3"/>
-        <field name="gps"         struct="geo.GpsPoint"/>
-        <field name="payload"     type="byte" length="84"/>
+        <int32_t name="id"/>
+        <uint16_t name="speed"/>
+        <double name="temperature"/>
+        <string name="name" length="8"/>
+        <bytes name="raw" length="2"/>
+        <int16_t name="values" array="3"/>
+        <ref name="gps" struct="geo.GpsPoint"/>
+        <bytes name="payload" length="84"/>
     </struct>
     <struct name="Flexible" endian="BE">
-        <field name="head" type="CuChar"/>
-        <field name="tail" type="CuShort" array="*"/>
+        <uint8_t name="head"/>
+        <uint16_t name="tail" array="*"/>
     </struct>
     <struct name="TextMsg" endian="BE">
-        <field name="title" type="char" length="8" charset="GBK"/>
-        <field name="note"  type="char" length="8"/>
+        <string name="title" length="8" charset="GBK"/>
+        <string name="note" length="8"/>
     </struct>
     <struct name="Track" endian="BE">
-        <field name="count"  type="CuChar"/>
-        <field name="points" struct="geo.GpsPoint" array="2"/>
+        <uint8_t name="count"/>
+        <ref name="points" struct="geo.GpsPoint" array="2"/>
     </struct>
     <struct name="Stream" endian="BE">
-        <field name="head"   type="CuChar"/>
-        <field name="points" struct="geo.GpsPoint" array="*"/>
+        <uint8_t name="head"/>
+        <ref name="points" struct="geo.GpsPoint" array="*"/>
     </struct>
 </structs>

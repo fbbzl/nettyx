@@ -4,12 +4,12 @@ import lombok.Data;
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CDouble;
-import org.fz.nettyx.serializer.basic.c.signed.CFloat;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CDouble;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CFloat;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuLong8;
 
 import static org.fz.nettyx.serializer.struct.annotation.Struct.Endian.BE;
 import static org.fz.nettyx.serializer.struct.annotation.Struct.Endian.LE;

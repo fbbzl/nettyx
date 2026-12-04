@@ -4,11 +4,12 @@ import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.UtilityClass;
 import org.fz.nettyx.exception.StructDefinitionException;
-import org.fz.nettyx.serializer.schema.Schema.SchemaField;
+import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.schema.Schema;
+import org.fz.nettyx.serializer.schema.Schema.SchemaField;
 import org.fz.nettyx.serializer.schema.parser.SchemaFieldParser.FieldSource;
 import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
+import org.w3c.dom.Node;
 import org.xml.sax.EntityResolver;
 import org.xml.sax.InputSource;
 
@@ -29,17 +30,19 @@ import java.util.Map;
  * <!DOCTYPE structs PUBLIC "-//fbbzl//DTD Nettyx Struct Config 1.0//EN" "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd">
  * <structs namespace="device">
  *     <struct name="Device" endian="LE">
- *         <field name="id"     type="CInt"/>
- *         <field name="name"   type="char" length="16" charset="GBK"/>
- *         <field name="raw"    type="byte" length="4"/>
- *         <field name="values" type="CInt" array="10"/>
- *         <field name="gps"    struct="geo.GpsPoint"/>
- *         <field name="tail"   type="CuChar" array="*"/>
+ *         <int32_t name="id"/>
+ *         <string name="name" length="16" charset="GBK"/>
+ *         <bytes name="raw" length="4"/>
+ *         <int32_t name="values" array="10"/>
+ *         <ref name="gps" struct="geo.GpsPoint"/>
+ *         <uint8_t name="tail" array="*"/>
  *     </struct>
  * </structs>
  * }</pre>
  * Load the schema that defines {@code geo.GpsPoint} alongside this one.
- * the DOCTYPE is optional, the dtd is bundled in the jar and resolved locally like mybatis mappers
+ * The optional DOCTYPE resolves to a bundled DTD that declares the built-in field tags.
+ * A registered scalar can also be used as a tag if its name is a valid XML element name
+ * other than the reserved {@code ref} and {@code field} names.
  *
  * @author fengbinbin
  * @version 1.0
@@ -57,7 +60,7 @@ public class XmlSchemaParser
     SchemaFieldParser fieldParser = new SchemaFieldParser();
 
     /**
-     * Defines the element names recognized in an XML schema document.
+     * Defines structural and reserved element names.
      *
      * @author fengbinbin
      * @version 1.0
@@ -66,9 +69,10 @@ public class XmlSchemaParser
     @UtilityClass
     private class Tag
     {
-        private static final String SCHEMAS = "structs";
-        private static final String SCHEMA  = "struct";
-        private static final String FIELD   = "field";
+        private static final String SCHEMAS      = "structs";
+        private static final String SCHEMA       = "struct";
+        private static final String REF          = "ref";
+        private static final String LEGACY_FIELD = "field";
     }
 
     /**
@@ -107,10 +111,13 @@ public class XmlSchemaParser
 
             String namespace = requiredAttr(schemasEl, Attributes.NAMESPACE, location);
 
-            Map<String, Schema> schemas     = new LinkedHashMap<>();
-            NodeList            schemaNodes = schemasEl.getElementsByTagName(Tag.SCHEMA);
-            for (int i = 0; i < schemaNodes.getLength(); i++) {
-                Schema schema = parseSchema(namespace, (Element) schemaNodes.item(i), location);
+            Map<String, Schema> schemas = new LinkedHashMap<>();
+            for (Node child = schemasEl.getFirstChild(); child != null; child = child.getNextSibling()) {
+                if (!(child instanceof Element schemaEl)) continue;
+                if (!Tag.SCHEMA.equals(schemaEl.getTagName()))
+                    throw new StructDefinitionException("only <struct> elements are allowed inside <structs>, found <"
+                                                        + schemaEl.getTagName() + ">, location: [" + location + "]");
+                Schema schema = parseSchema(namespace, schemaEl, location);
                 if (schemas.put(schema.fqName(), schema) != null)
                     throw new StructDefinitionException("duplicated struct [" + schema.fqName() + "], location: [" + location + "]");
             }
@@ -129,31 +136,60 @@ public class XmlSchemaParser
         String    name      = requiredAttr(schemaEl, Attributes.NAME, location);
         ByteOrder byteOrder = SchemaParser.parseEndian(attr(schemaEl, Attributes.ENDIAN), namespace + "." + name, location);
 
-        List<SchemaField> fields     = new ArrayList<>();
-        NodeList          fieldNodes = schemaEl.getElementsByTagName(Tag.FIELD);
-        for (int i = 0; i < fieldNodes.getLength(); i++)
-             fields.add(parseField((Element) fieldNodes.item(i), namespace + "." + name, location));
+        List<SchemaField> fields = new ArrayList<>();
+        for (Node child = schemaEl.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element fieldEl) fields.add(parseField(fieldEl, namespace + "." + name, location));
+        }
 
         return new Schema(namespace, name, byteOrder, fields);
     }
 
     private SchemaField parseField(Element fieldEl, String schemaName, String location)
     {
+        String tag = fieldEl.getTagName();
+        if (Tag.LEGACY_FIELD.equals(tag) || fieldEl.hasAttribute(Attributes.TYPE))
+            throw new StructDefinitionException(fieldError(
+                    tag, "use the field type as the element name instead of <field> or [type]", schemaName, location));
+        if (!Tag.REF.equals(tag) && fieldEl.hasAttribute(Attributes.SCHEMA_REF))
+            throw new StructDefinitionException(fieldError(tag, "only <ref> can declare [struct]", schemaName, location));
+        validateFieldContent(fieldEl, schemaName, location);
+
         String name      = requiredAttr(fieldEl, Attributes.NAME, location);
-        String type      = attr(fieldEl, Attributes.TYPE);
-        String schemaRef = attr(fieldEl, Attributes.SCHEMA_REF);
+        boolean ref      = Tag.REF.equals(tag);
+        String schemaRef = ref ? requiredAttr(fieldEl, Attributes.SCHEMA_REF, location) : null;
         String length    = attr(fieldEl, Attributes.LENGTH);
         String array     = attr(fieldEl, Attributes.ARRAY);
         String charset   = attr(fieldEl, Attributes.CHARSET);
 
-        return fieldParser.fromConfig(name, type, schemaRef, length, array, charset,
-                                      new FieldSource(schemaName, location));
+        try {
+            return fieldParser.fromConfig(name, ref ? null : tag, schemaRef, length, array, charset,
+                                          new FieldSource(schemaName, location));
+        }
+        catch (TypeJudgmentException error) {
+            throw new StructDefinitionException(fieldError(tag, error.getMessage(), schemaName, location), error);
+        }
+    }
+
+    private static void validateFieldContent(Element fieldEl, String schemaName, String location)
+    {
+        for (Node child = fieldEl.getFirstChild(); child != null; child = child.getNextSibling()) {
+            short nodeType = child.getNodeType();
+            if (nodeType == Node.ELEMENT_NODE || ((nodeType == Node.TEXT_NODE || nodeType == Node.CDATA_SECTION_NODE)
+                                                 && !child.getNodeValue().isBlank()))
+                throw new StructDefinitionException(fieldError(
+                        fieldEl.getTagName(), "field elements cannot contain elements or values", schemaName, location));
+        }
+    }
+
+    private static String fieldError(String tag, String message, String schemaName, String location)
+    {
+        return "element <" + tag + "> of struct [" + schemaName + "]: " + message + ", location: [" + location + "]";
     }
 
     private static String attr(Element element, String name)
     {
         String value = element.getAttribute(name);
-        return value == null || value.isBlank() ? null : value.trim();
+        return value.isBlank() ? null : value.trim();
     }
 
     private static String requiredAttr(Element element, String name, String location)

@@ -4,7 +4,7 @@
     {
       "name": "Unsigned",
       "fields": [
-        { "name": "value", "type": "CuInt64T" }
+        { "name": "value", "type": "uint64_t" }
       ]
     },
     {

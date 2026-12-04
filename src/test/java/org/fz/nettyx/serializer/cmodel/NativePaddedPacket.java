@@ -1,9 +1,9 @@
 package org.fz.nettyx.serializer.cmodel;
 
 import lombok.Data;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuInt;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuChar;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuInt;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuShort;
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;

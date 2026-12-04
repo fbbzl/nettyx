@@ -5,15 +5,7 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CDouble;
-import org.fz.nettyx.serializer.basic.c.signed.CFloat;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.c.signed.CLong4;
-import org.fz.nettyx.serializer.basic.c.signed.CLong8;
-import org.fz.nettyx.serializer.basic.c.signed.CShort;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -143,15 +135,15 @@ public class SchemaSerializerTest
     {
         ByteBuf writing = Unpooled.buffer();
 
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CChar.class), -1, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuChar.class), 0xFF, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CShort.class), 0x1234, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuShort.class), 0xABCD, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CInt.class), 0x10203040, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CLong4.class), 0x50607080, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CLong8.class), 0x0102030405060708L, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CFloat.class), 1.0F, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CDouble.class), 1.0D, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("int8_t")), -1, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("uint8_t")), 0xFF, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("int16_t")), 0x1234, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("uint16_t")), 0xABCD, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("int32_t")), 0x10203040, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("int32_t")), 0x50607080, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("int64_t")), 0x0102030405060708L, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("float")), 1.0F, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("double")), 1.0D, ByteOrder.LITTLE_ENDIAN, writing);
 
         byte[] actual = new byte[writing.readableBytes()];
         writing.readBytes(actual);
@@ -166,10 +158,13 @@ public class SchemaSerializerTest
                 0, 0, 0, 0, 0, 0, (byte) 0xF0, 0x3F
         }, actual);
 
+        Schema.SchemaField unsignedByte = Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("uint8_t"));
+        Schema.SchemaField unsignedShort = Schema.SchemaField.scalarField("v", SchemaScalarType.resolve("uint16_t"));
+        writing.clear();
         assertThrows(IllegalArgumentException.class,
-                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuChar.class), 0x100, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
+                     () -> SERIALIZER.writeField(unsignedByte, 0x100, ByteOrder.BIG_ENDIAN, writing));
         assertThrows(IllegalArgumentException.class,
-                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuShort.class), 0x1_0000, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
+                     () -> SERIALIZER.writeField(unsignedShort, 0x1_0000, ByteOrder.BIG_ENDIAN, writing));
     }
 
     @Test
@@ -528,7 +523,7 @@ public class SchemaSerializerTest
                     <?xml version="1.0" encoding="UTF-8"?>
                     <structs namespace="temp">
                         <struct name="T" endian="BE">
-                            <field name="v" type="CInt"/>
+                            <int32_t name="v"/>
                         </struct>
                     </structs>
                     """);

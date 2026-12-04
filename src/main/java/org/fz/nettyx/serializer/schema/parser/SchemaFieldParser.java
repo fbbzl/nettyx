@@ -1,9 +1,8 @@
 package org.fz.nettyx.serializer.schema.parser;
 
 import org.fz.nettyx.exception.StructDefinitionException;
-import org.fz.nettyx.serializer.basic.Basic;
 import org.fz.nettyx.serializer.schema.Schema.SchemaField;
-import org.fz.nettyx.serializer.schema.type.BasicTypeResolver;
+import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
 
 import java.nio.charset.Charset;
 
@@ -30,14 +29,14 @@ final class SchemaFieldParser
         }
 
         return switch (type) {
-            case "char" -> SchemaField.charField(name, parseLength(length, name, source),
-                                                 parseCharset(charset, name, source));
-            case "byte" -> SchemaField.bytesField(name, parseLength(length, name, source));
+            case "string" -> SchemaField.charField(name, parseLength(length, name, source),
+                                                   parseCharset(charset, name, source));
+            case "bytes" -> SchemaField.bytesField(name, parseLength(length, name, source));
             default -> {
-                Class<? extends Basic<?>> basicType = BasicTypeResolver.resolve(type);
-                if (array == null) yield SchemaField.basicField(name, basicType);
+                SchemaScalarType scalarType = SchemaScalarType.resolve(type);
+                if (array == null) yield SchemaField.scalarField(name, scalarType);
                 Integer arrayLength = parseArrayLength(array, name, source);
-                yield SchemaField.basicArray(name, basicType, arrayLength, arrayLength == null);
+                yield SchemaField.scalarArray(name, scalarType, arrayLength, arrayLength == null);
             }
         };
     }
@@ -61,16 +60,16 @@ final class SchemaFieldParser
             return;
         }
 
-        if (charset != null && !"char".equals(type))
-            throw definitionError("only char field can declare [charset]", name, source);
+        if (charset != null && !"string".equals(type))
+            throw definitionError("only string field can declare [charset]", name, source);
 
         switch (type) {
-            case "char", "byte" -> {
+            case "string", "bytes" -> {
                 if (length == null) throw definitionError(type + " field must declare [length]", name, source);
                 if (array != null) throw definitionError(type + " field can not declare [array]", name, source);
             }
             default -> {
-                if (length != null) throw definitionError("basic field can not declare [length]", name, source);
+                if (length != null) throw definitionError("scalar field can not declare [length]", name, source);
             }
         }
     }

@@ -1,7 +1,7 @@
 package org.fz.nettyx.coveragebasic;
 
 import io.netty.buffer.ByteBuf;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
 
 import java.nio.ByteOrder;
 

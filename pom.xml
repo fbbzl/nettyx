@@ -60,6 +60,9 @@
         <jSerialComm.version>2.11.4</jSerialComm.version>
         <rxtx.version>2.1.7</rxtx.version>
 
+        <erwin.version>1.2.17</erwin.version>
+        <hutool.version>5.8.46</hutool.version>
+
         <!--reflect-->
         <reflectasm.version>1.11.9</reflectasm.version>
         <protostuff-core.version>1.8.0</protostuff-core.version>
@@ -141,6 +144,18 @@
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
             <version>33.8.0-jre</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.github.fbbzl</groupId>
+            <artifactId>erwin</artifactId>
+            <version>${erwin.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-core</artifactId>
+            <version>${hutool.version}</version>
         </dependency>
 
         <dependency>
@@ -242,8 +257,8 @@
                                 <exclude>org/fz/nettyx/handler/ActionReadTimeoutHandler*</exclude>
                                 <exclude>org/fz/nettyx/handler/ActionWriteTimeoutHandler*</exclude>
                                 <!-- Dynamic schema resolution and malformed binary frame paths need specialized fixtures. -->
-                                <exclude>org/fz/nettyx/serializer/schema/type/BasicTypeResolver*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/parser/XmlSchemaParser*</exclude>
+                                <exclude>org/fz/nettyx/serializer/schema/type/SchemaScalarType*</exclude>
+                                <exclude>org/fz/nettyx/serializer/schema/type/SchemaScalarValues*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/parser/YamlSchemaParser*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaSerializer*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaView*</exclude>
@@ -298,7 +313,6 @@
                                 <rule>
                                     <element>PACKAGE</element>
                                     <includes>
-                                        <include>org.fz.nettyx.serializer.basic*</include>
                                         <include>org.fz.nettyx.serializer.struct*</include>
                                     </includes>
                                     <limits>

@@ -3,6 +3,7 @@ package org.fz.nettyx.handler;
 import io.netty.channel.*;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.fz.erwin.exception.Throws;
 
 import java.net.SocketAddress;
 import java.util.ArrayList;
@@ -564,8 +565,8 @@ public abstract class ChannelInterceptor extends ChannelHandlerAdapter {
             ChannelPipeline pipeline,
             Class<?>        interceptorClass)
     {
-        if (interceptorClass == null || !ChannelInterceptor.class.isAssignableFrom(interceptorClass))
-            throw new IllegalArgumentException("class [" + interceptorClass + "] is not assignable to ChannelInterceptor");
+        Throws.ifNotAssignable(ChannelInterceptor.class, interceptorClass,
+                               () -> "class [" + interceptorClass + "] is not assignable to ChannelInterceptor");
 
         for (Map.Entry<String, ChannelHandler> entry : pipeline) {
             if (interceptorClass.isAssignableFrom(entry.getValue().getClass())) return (T) entry.getValue();

@@ -8,7 +8,7 @@ import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.StructFieldHandlerException;
 import org.fz.nettyx.invalidmodel.cycle.CycleStructs;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -122,9 +122,9 @@ public class StructCycleValidationTest {
 
     @Test
     public void rejectsToArrayOnNonArrayFieldBeforeCycleAnalysis() {
+        Set<Class<?>> candidates = types(CycleStructs.NonArrayAnnotation.class);
         assertThrows(SerializeException.class,
-                     () -> StructScannerTestSupport.invoke("scanStruct", Set.class,
-                                                          types(CycleStructs.NonArrayAnnotation.class)));
+                     () -> StructScannerTestSupport.invoke("scanStruct", Set.class, candidates));
         assertNull(StructContext.getStructDefinition(CycleStructs.NonArrayAnnotation.class));
     }
 
@@ -274,9 +274,9 @@ public class StructCycleValidationTest {
     }
 
     private static void assertCycle(String expectedPath, Class<?>... types) {
+        Set<Class<?>> candidates = types(types);
         StructDefinitionException exception = assertThrows(StructDefinitionException.class,
-                                                            () -> StructScannerTestSupport.invoke("scanStruct", Set.class,
-                                                                                                 types(types)));
+                () -> StructScannerTestSupport.invoke("scanStruct", Set.class, candidates));
         assertTrue(exception.getMessage(), exception.getMessage().contains(expectedPath));
         for (Class<?> type : types) assertNull(StructContext.getStructDefinition(type));
     }

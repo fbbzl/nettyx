@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.valid;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 
 /**
  * Counts getter and setter calls so tests can verify how the serializer accesses struct fields.

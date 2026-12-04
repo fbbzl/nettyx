@@ -3,9 +3,10 @@ package org.fz.nettyx.serializer.struct;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Set;
 
 /**
- * Invokes private scanner operations without running a full package scan.
+ * Provides access to individual scanner operations for tests.
  *
  * @author fengbinbin
  * @version 1.0
@@ -14,6 +15,10 @@ import java.lang.reflect.Method;
 public final class StructScannerTestSupport {
 
     private StructScannerTestSupport() {
+    }
+
+    public static Set<Class<?>> discoverClasses(String... basePackages) {
+        return new StructScanner(basePackages).classesForScan();
     }
 
     @SuppressWarnings("unchecked")

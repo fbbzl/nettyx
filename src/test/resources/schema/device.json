@@ -5,24 +5,24 @@
       "name": "Point",
       "endian": "BE",
       "fields": [
-        { "name": "x", "type": "CInt" },
-        { "name": "y", "type": "CInt" }
+        { "name": "x", "type": "int32_t" },
+        { "name": "y", "type": "int32_t" }
       ]
     },
     {
       "name": "Message",
       "endian": "LE",
       "fields": [
-        { "name": "byteValue", "type": "CChar" },
-        { "name": "shortValue", "type": "CShort" },
-        { "name": "id", "type": "CInt" },
-        { "name": "timestamp", "type": "CLong8" },
-        { "name": "ratio", "type": "CFloat" },
-        { "name": "temperature", "type": "CDouble" },
-        { "name": "active", "type": "CppBool" },
-        { "name": "name", "type": "char", "length": 8 },
-        { "name": "payload", "type": "byte", "length": 3 },
-        { "name": "values", "type": "CShort", "array": 2 },
+        { "name": "byteValue", "type": "int8_t" },
+        { "name": "shortValue", "type": "int16_t" },
+        { "name": "id", "type": "int32_t" },
+        { "name": "timestamp", "type": "int64_t" },
+        { "name": "ratio", "type": "float" },
+        { "name": "temperature", "type": "double" },
+        { "name": "active", "type": "bool" },
+        { "name": "name", "type": "string", "length": 8 },
+        { "name": "payload", "type": "bytes", "length": 3 },
+        { "name": "values", "type": "int16_t", "array": 2 },
         { "name": "point", "struct": "Point" },
         { "name": "points", "struct": "Point", "array": 2 }
       ]

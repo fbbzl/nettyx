@@ -4,6 +4,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.serializer.schema.SchemaSerializer;
 import org.fz.nettyx.serializer.schema.SchemaContext;
+import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -20,8 +21,6 @@ import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.RunnerException;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.cpp.signed.CppInt;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -60,21 +59,18 @@ public class SchemaSerializerBenchmark
     private ByteBuf             stringWriting;
     private Map<String, Object> message;
     private SchemaSerializer    charSerializer;
-    private SchemaSerializer    cintSerializer;
-    private SchemaSerializer    cppintSerializer;
+    private SchemaSerializer    int32Serializer;
     private ByteBuf              heapCharReading;
     private ByteBuf              directCharReading;
-    private ByteBuf              cintWriting;
-    private ByteBuf              cppintWriting;
-    private Map<String, Object>  cintMessage;
-    private Map<String, Object>  cppintMessage;
+    private ByteBuf              int32Writing;
+    private Map<String, Object>  int32Message;
 
     @Setup
     public void setup()
     {
         setupConfiguredSchemaBenchmark();
         setupCharReadBenchmarks();
-        setupBasicWriteBenchmarks();
+        setupInt32WriteBenchmark();
     }
 
     private void setupConfiguredSchemaBenchmark()
@@ -118,25 +114,18 @@ public class SchemaSerializerBenchmark
         directCharReading.readerIndex(0);
     }
 
-    private void setupBasicWriteBenchmarks()
+    private void setupInt32WriteBenchmark()
     {
-        cintSerializer = HOT_PATH_CONTEXT.serializer("benchmark.CIntMessage");
-        cppintSerializer = HOT_PATH_CONTEXT.serializer("benchmark.CppIntMessage");
-        if (cintSerializer.getSchema().fields().get(0).basicType() != CInt.class
-            || cppintSerializer.getSchema().fields().get(0).basicType() != CppInt.class)
-            throw new IllegalStateException("Basic benchmark schemas resolved to unexpected types");
+        int32Serializer = HOT_PATH_CONTEXT.serializer("benchmark.Int32Message");
+        if (int32Serializer.getSchema().fields().get(0).scalarType() != SchemaScalarType.resolve("int32_t"))
+            throw new IllegalStateException("Expected int32_t in the scalar benchmark schema");
 
-        cintMessage = Map.of("value", BASIC_VALUE);
-        cppintMessage = Map.of("value", BASIC_VALUE);
-        cintWriting = Unpooled.buffer(Integer.BYTES, Integer.BYTES);
-        cppintWriting = Unpooled.buffer(Integer.BYTES, Integer.BYTES);
-        cintSerializer.doSerialize(cintMessage, cintWriting);
-        cppintSerializer.doSerialize(cppintMessage, cppintWriting);
-        if (!Arrays.equals(copyReadableBytes(cintWriting), copyReadableBytes(cppintWriting)))
-            throw new IllegalStateException("cint and cppint benchmark schemas produced different bytes");
-
-        cintWriting.clear();
-        cppintWriting.clear();
+        int32Message = Map.of("value", BASIC_VALUE);
+        int32Writing = Unpooled.buffer(Integer.BYTES, Integer.BYTES);
+        int32Serializer.doSerialize(int32Message, int32Writing);
+        if (int32Writing.readableBytes() != Integer.BYTES || int32Writing.getIntLE(0) != BASIC_VALUE)
+            throw new IllegalStateException("Scalar benchmark schema produced unexpected bytes");
+        int32Writing.clear();
     }
 
     @Benchmark
@@ -169,19 +158,11 @@ public class SchemaSerializerBenchmark
     }
 
     @Benchmark
-    public int benchmarkSerializeCint()
+    public int benchmarkSerializeInt32()
     {
-        cintWriting.clear();
-        cintSerializer.doSerialize(cintMessage, cintWriting);
-        return cintWriting.readableBytes();
-    }
-
-    @Benchmark
-    public int benchmarkSerializeCppint()
-    {
-        cppintWriting.clear();
-        cppintSerializer.doSerialize(cppintMessage, cppintWriting);
-        return cppintWriting.readableBytes();
+        int32Writing.clear();
+        int32Serializer.doSerialize(int32Message, int32Writing);
+        return int32Writing.readableBytes();
     }
 
     @Benchmark
@@ -208,15 +189,7 @@ public class SchemaSerializerBenchmark
         release(stringWriting);
         release(heapCharReading);
         release(directCharReading);
-        release(cintWriting);
-        release(cppintWriting);
-    }
-
-    private static byte[] copyReadableBytes(ByteBuf buffer)
-    {
-        byte[] bytes = new byte[buffer.readableBytes()];
-        buffer.getBytes(buffer.readerIndex(), bytes);
-        return bytes;
+        release(int32Writing);
     }
 
     private static void release(ByteBuf buffer)
