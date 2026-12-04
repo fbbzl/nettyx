@@ -1,7 +1,5 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
-import cn.hutool.core.util.ObjectUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import lombok.AccessLevel;
@@ -47,10 +45,7 @@ public final class StructSerializer implements Serializer {
 
     public StructSerializer(Type root)
     {
-        if (root instanceof TypeReference<?> typeRefer)
-            this.root = typeRefer.getType();
-        else
-            this.root = root;
+        this.root = root;
     }
 
     public static <T> T toStruct(
@@ -74,11 +69,10 @@ public final class StructSerializer implements Serializer {
     {
         if (struct == null) throw new SerializeException("struct can not be null when write, root type: [" + root + "]");
 
-        Type structType = root instanceof TypeReference<?> typeRefer ? typeRefer.getType() : root;
-        switch (structType) {
+        switch (root) {
             case Class<?>          clazz             -> new StructSerializer(clazz).doSerialize(struct, writing);
             case ParameterizedType parameterizedType -> new StructSerializer(parameterizedType).doSerialize(struct, writing);
-            default                                  -> throw new TypeJudgmentException(structType);
+            default                                  -> throw new TypeJudgmentException(root);
         }
     }
 
@@ -307,7 +301,9 @@ public final class StructSerializer implements Serializer {
             ByteBuf writing,
             boolean flexible)
     {
-        T[] structArray = (T[]) ObjectUtil.defaultIfNull(structArrayValue, () -> ToArray.ToArrayHandler.newArray(elementType, (flexible ? 0 : length)));
+        T[] structArray = structArrayValue == null
+                          ? ToArray.ToArrayHandler.newArray(elementType, flexible ? 0 : length)
+                          : (T[]) structArrayValue;
 
         int writeCount = flexible ? structArray.length : length;
         if (writeCount <= 0) return;

@@ -1,7 +1,5 @@
 package org.fz.nettyx.serializer.basic;
 
-import cn.hutool.core.lang.ClassScanner;
-import cn.hutool.core.util.ClassUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.serializer.basic.c.signed.CChar;
@@ -13,9 +11,11 @@ import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar32T;
 import org.fz.nettyx.serializer.basic.cpp.unsigned.CppChar8T;
 import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuChar;
 import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt8T;
+import org.fz.nettyx.util.ClassDiscovery;
 import org.junit.Test;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import java.math.BigInteger;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
@@ -36,16 +36,15 @@ public class AllBasicTypesTest {
     @Test
     public void everyBuiltInBasicTypeRoundTripsBothByteOrders() throws Exception {
         var productionSource = Basic.class.getProtectionDomain().getCodeSource();
-        List<Class<?>> basicTypes = ClassScanner.scanAllPackage(
-                        "org.fz.nettyx.serializer.basic",
-                        type -> type != Basic.class
-                                && Basic.class.isAssignableFrom(type)
-                                && productionSource.equals(type.getProtectionDomain().getCodeSource())
-                                && !type.isAnonymousClass()
-                                && !type.isMemberClass()
-                                && type.getEnclosingClass() == null
-                                && ClassUtil.isNormalClass(type))
+        List<Class<?>> basicTypes = ClassDiscovery.scan(Basic.class.getPackageName())
                 .stream()
+                .filter(type -> type != Basic.class
+                        && Basic.class.isAssignableFrom(type)
+                        && productionSource.equals(type.getProtectionDomain().getCodeSource())
+                        && !type.isAnonymousClass()
+                        && !type.isMemberClass()
+                        && type.getEnclosingClass() == null
+                        && !Modifier.isAbstract(type.getModifiers()) && !type.isSynthetic())
                 .sorted(Comparator.comparing(Class::getName))
                 .toList();
         assertTrue(basicTypes.size() >= 35);

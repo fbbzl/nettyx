@@ -1,7 +1,5 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.annotation.AnnotationUtil;
-import cn.hutool.core.collection.CollUtil;
 import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
@@ -124,7 +122,7 @@ public final class StructAccessorFactory {
     }
 
     static void generate(Collection<StructDefinition> definitions) {
-        if (CollUtil.isEmpty(definitions)) return;
+        if (definitions == null || definitions.isEmpty()) return;
 
         Map<Class<?>, StructAccessor> accessors = new HashMap<>(STRUCT_ACCESSOR_CACHE.get());
         int cachedSize = accessors.size();
@@ -278,7 +276,7 @@ public final class StructAccessorFactory {
                 addConcreteBasicArrayRead(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
-            if (componentClass != null && AnnotationUtil.hasAnnotation(componentClass, Struct.class)) {
+            if (componentClass != null && Struct.Endian.findStruct(componentClass) != null) {
                 addConcreteStructArrayRead(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
@@ -338,7 +336,7 @@ public final class StructAccessorFactory {
                 addConcreteBasicArrayWrite(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
-            if (componentClass != null && AnnotationUtil.hasAnnotation(componentClass, Struct.class)) {
+            if (componentClass != null && Struct.Endian.findStruct(componentClass) != null) {
                 addConcreteStructArrayWrite(method, structInternal, field, fieldType, componentClass, toArray);
                 return;
             }
@@ -665,7 +663,7 @@ public final class StructAccessorFactory {
             Class<?> componentClass = concreteComponentClass(field);
             return componentClass == null
                    || (!Basic.class.isAssignableFrom(componentClass)
-                       && !AnnotationUtil.hasAnnotation(componentClass, Struct.class));
+                       && Struct.Endian.findStruct(componentClass) == null);
         }
         return true;
     }

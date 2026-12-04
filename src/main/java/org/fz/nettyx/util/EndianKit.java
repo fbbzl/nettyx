@@ -1,8 +1,9 @@
 package org.fz.nettyx.util;
 
-import cn.hutool.core.util.PrimitiveArrayUtil;
+import com.google.common.primitives.Bytes;
 
 import java.math.BigInteger;
+import java.util.Arrays;
 
 import static java.lang.Integer.min;
 
@@ -207,11 +208,10 @@ public enum EndianKit {
             int    numberBytesLength = numberBytes.length;
 
             if (numberBytesLength > assignBytesLength) {
-                numberBytes = PrimitiveArrayUtil.sub(numberBytes, numberBytesLength - assignBytesLength,
-                                                     numberBytesLength);
+                numberBytes = Arrays.copyOfRange(numberBytes, numberBytesLength - Math.max(0, assignBytesLength), numberBytesLength);
             }
             if (numberBytesLength < assignBytesLength) {
-                numberBytes = PrimitiveArrayUtil.addAll(new byte[assignBytesLength - numberBytesLength], numberBytes);
+                numberBytes = Bytes.concat(new byte[assignBytesLength - numberBytesLength], numberBytes);
             }
 
             return numberBytes;

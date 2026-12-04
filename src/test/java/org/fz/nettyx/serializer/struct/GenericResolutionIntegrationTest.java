@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.codec.model.Bill;
@@ -39,7 +39,7 @@ import static org.junit.Assert.assertFalse;
 public class GenericResolutionIntegrationTest {
 
     private static final Type USER_TYPE =
-            new TypeReference<User<CLong4, Wife<CuLong8, Son<CLong4, Bill>>, GirlFriend>>() {}.getType();
+            new TypeToken<User<CLong4, Wife<CuLong8, Son<CLong4, Bill>>, GirlFriend>>() {}.getType();
 
     @BeforeClass
     public static void scanModels() {

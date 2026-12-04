@@ -1,8 +1,7 @@
 package org.fz.nettyx.serializer.struct.annotation;
 
-import cn.hutool.core.util.CharsetUtil;
+import com.google.common.base.CharMatcher;
 import io.netty.buffer.ByteBuf;
-import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructFieldHandler;
@@ -18,7 +17,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnsupportedCharsetException;
 
-import static cn.hutool.core.text.CharSequenceUtil.removeAllSuffix;
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
@@ -40,7 +38,7 @@ public @interface ToCharSequence {
      * @return the legal charset
      * @see StandardCharsets
      */
-    String charset() default CharsetUtil.UTF_8;
+    String charset() default "UTF-8";
 
     /**
      * Buffer length int.
@@ -84,7 +82,7 @@ public @interface ToCharSequence {
             byte[] bytes = new byte[bufferLength];
             reading.readBytes(bytes);
             String value = new String(bytes, Charset.forName(charset));
-            return removeAllSuffix(value, "\0");
+            return CharMatcher.is('\0').trimTrailingFrom(value);
         }
 
         @Override
@@ -117,10 +115,10 @@ public @interface ToCharSequence {
         public void doValid(ToCharSequence annotation, Field field)
         {
             Class<?> fieldType = field.getType();
-            Throws.ifFalse(CharSequence.class.isAssignableFrom(fieldType) && fieldType.isAssignableFrom(String.class),
-                           () -> new TypeJudgmentException("@ToCharSequence field must accept String values, but got [" + fieldType + "]"));
-            Throws.ifTrue(annotation.bufferLength() < 0,
-                          () -> new IllegalArgumentException("char sequence buffer length must not be negative, but got [" + annotation.bufferLength() + "]"));
+            if (!CharSequence.class.isAssignableFrom(fieldType) || !fieldType.isAssignableFrom(String.class))
+                throw new TypeJudgmentException("@ToCharSequence field must accept String values, but got [" + fieldType + "]");
+            if (annotation.bufferLength() < 0)
+                throw new IllegalArgumentException("char sequence buffer length must not be negative, but got [" + annotation.bufferLength() + "]");
             if (!Charset.isSupported(annotation.charset())) {
                 throw new UnsupportedCharsetException("do not support charset [" + annotation.charset() + "]");
             }

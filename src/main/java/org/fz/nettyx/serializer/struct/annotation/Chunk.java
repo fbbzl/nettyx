@@ -1,7 +1,6 @@
 package org.fz.nettyx.serializer.struct.annotation;
 
 import io.netty.buffer.ByteBuf;
-import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructFieldHandler;
@@ -92,19 +91,18 @@ public @interface Chunk {
         @Override
         public void doValid(Chunk chunk, Field field) {
             Class<?> fieldType = field.getType();
-            Throws.ifFalse(byte[].class.isAssignableFrom(fieldType),
-                           () -> new TypeJudgmentException("chunk only support byte[] type field, but got [" + fieldType + "]"));
-            Throws.ifTrue(chunk.length() < 0,
-                          () -> new IllegalArgumentException("chunk length must not be negative, but got [" + chunk.length() + "]"));
+            if (!byte[].class.isAssignableFrom(fieldType))
+                throw new TypeJudgmentException("chunk only support byte[] type field, but got [" + fieldType + "]");
+            if (chunk.length() < 0)
+                throw new IllegalArgumentException("chunk length must not be negative, but got [" + chunk.length() + "]");
         }
 
         static int computePadding(Chunk chunk, int valueLength)
         {
             int chunkLength = chunk.length();
             int padding     = chunkLength - valueLength;
-            Throws.ifTrue(padding < 0,
-                          () -> new IllegalArgumentException("chunk buffer length is: [" + chunkLength + "], but got "
-                                                             + "length: [" + valueLength + "]"));
+            if (padding < 0)
+                throw new IllegalArgumentException("chunk buffer length is: [" + chunkLength + "], but got length: [" + valueLength + "]");
             return padding;
         }
     }

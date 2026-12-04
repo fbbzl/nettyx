@@ -1,9 +1,9 @@
 package org.fz.nettyx.util;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.text.CharSequenceUtil;
-import cn.hutool.system.OsInfo;
-import cn.hutool.system.SystemUtil;
+import com.google.common.base.Ascii;
+import com.google.common.base.CharMatcher;
+import com.google.common.base.StandardSystemProperty;
+import com.google.common.collect.Lists;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 
@@ -15,10 +15,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import static cn.hutool.core.collection.CollUtil.newArrayList;
-import static cn.hutool.core.text.CharSequenceUtil.containsIgnoreCase;
-
-
 /**
  * Lists local serial ports on Windows and Linux.
  *
@@ -29,18 +25,16 @@ import static cn.hutool.core.text.CharSequenceUtil.containsIgnoreCase;
 @UtilityClass
 public final class CommPorts {
 
-    static final OsInfo                 OS_INFO = SystemUtil.getOsInfo();
-    static final Supplier<List<String>> GET_COM_PORT;
+    private static final boolean WINDOWS = isWindows();
+    private static final Supplier<List<String>> GET_COM_PORT = WINDOWS ? CommPorts::getComPortsWindows : CommPorts::getComPortsLinux;
+    private static final CharMatcher PORT_PUNCTUATION = CharMatcher.anyOf("[:]");
 
-    static {
-        if (OS_INFO.isLinux()) {
-            GET_COM_PORT = CommPorts::getComPortsLinux;
-        } else if (OS_INFO.isWindows()) {
-            GET_COM_PORT = CommPorts::getComPortsWindows;
-        }
-        // default is linux
-        else {
-            GET_COM_PORT = CommPorts::getComPortsLinux;
+    private static boolean isWindows() {
+        try {
+            String name = StandardSystemProperty.OS_NAME.value();
+            return name != null && name.startsWith("Windows");
+        } catch (SecurityException ignored) {
+            return false;
         }
     }
 
@@ -53,10 +47,10 @@ public final class CommPorts {
     {
         List<String> commPorts = GET_COM_PORT.get();
         // windows
-        if (OS_INFO.isWindows()) return commPorts;
+        if (WINDOWS) return commPorts;
 
         // linux
-        if (usbOnly) CollUtil.filter(commPorts, commPort -> containsIgnoreCase(commPort, "ttyUSB"));
+        if (usbOnly) commPorts.removeIf(commPort -> !Ascii.toLowerCase(commPort).contains("ttyusb"));
 
         return commPorts;
     }
@@ -103,8 +97,8 @@ public final class CommPorts {
 
             Set<String> ttys = new HashSet<>();
             for (String info : infos) {
-                if (CharSequenceUtil.containsAny(info, "ttyS", "ttyU")) {
-                    String info2   = CharSequenceUtil.removeAll(info, '[', ':', ']');
+                if (info.contains("ttyS") || info.contains("ttyU")) {
+                    String info2   = PORT_PUNCTUATION.removeFrom(info);
                     String ttyPath = "/dev/" + info2;
 
                     File file = new File(ttyPath);
@@ -113,7 +107,7 @@ public final class CommPorts {
                     }
                 }
             }
-            return newArrayList(ttys);
+            return Lists.newArrayList(ttys);
         } catch (IOException exception) {
             throw new UnsupportedOperationException("can not find comm-ports please check", exception);
         }

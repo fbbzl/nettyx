@@ -1,7 +1,8 @@
 package org.fz.nettyx.codec;
 
-import cn.hutool.core.map.BiMap;
-import cn.hutool.core.util.PrimitiveArrayUtil;
+import com.google.common.collect.BiMap;
+import com.google.common.collect.HashBiMap;
+import com.google.common.primitives.Bytes;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.CombinedChannelDuplexHandler;
@@ -10,7 +11,6 @@ import io.netty.handler.codec.MessageToByteEncoder;
 import io.netty.util.ReferenceCountUtil;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
-import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.codec.EscapeCodec.EscapeDecoder;
 import org.fz.nettyx.codec.EscapeCodec.EscapeEncoder;
 import org.fz.nettyx.util.HexKit;
@@ -18,6 +18,7 @@ import org.fz.nettyx.util.HexKit;
 import java.util.*;
 import java.util.Map.Entry;
 
+import static com.google.common.base.Preconditions.checkArgument;
 import static io.netty.buffer.ByteBufUtil.getBytes;
 
 /**
@@ -199,7 +200,7 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         boolean inverse;
 
         public EscapeMap() {
-            this.biMap = new BiMap<>(new HashMap<>());
+            this.biMap = HashBiMap.create();
             this.inverse = false;
         }
 
@@ -211,9 +212,9 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
             Map<byte[], byte[]> copy = new LinkedHashMap<>();
             map.forEach((real, replacement) -> copy.put(real == null ? null : real.clone(),
                                                         replacement == null ? null : replacement.clone()));
-            this.biMap = new BiMap<>(copy);
+            EscapeMapValidator.validate(copy, inverse);
+            this.biMap = HashBiMap.create(copy);
             this.inverse = inverse;
-            EscapeMapValidator.validate(biMap, inverse);
         }
 
         public int size() {
@@ -267,7 +268,7 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
         }
 
         public EscapeMap getInverse() {
-            return new EscapeMap(biMap.getInverse(), !inverse);
+            return new EscapeMap(biMap.inverse(), !inverse);
         }
 
     }
@@ -291,16 +292,16 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
             map.forEach((key, value) -> {
                 byte[] real = inverse ? value : key;
                 byte[] replacement = inverse ? key : value;
-                Throws.ifTrue(PrimitiveArrayUtil.isEmpty(real) || PrimitiveArrayUtil.isEmpty(replacement),
-                              () -> "reals or replacements contains invalid buf, please check");
+                checkArgument(real != null && real.length != 0 && replacement != null && replacement.length != 0,
+                              "reals or replacements contains invalid buf, please check");
                 reals.add(real);
                 replacements.add(replacement);
             });
 
             for (byte[] real : reals) {
                 for (byte[] replacement : replacements) {
-                    Throws.ifTrue(contains(real, replacement),
-                                  () -> "original buffer " + Arrays.toString(real) + " must not contain replacement buffer " + Arrays.toString(replacement));
+                    if (contains(real, replacement))
+                        throw new IllegalArgumentException("original buffer " + Arrays.toString(real) + " must not contain replacement buffer " + Arrays.toString(replacement));
                 }
             }
 
@@ -309,23 +310,20 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
                 byte[] replacement = replacements.get(i);
                 for (int j = i + 1; j < replacements.size(); j++) {
                     byte[] otherReal = reals.get(j);
-                    Throws.ifTrue(contains(real, otherReal) || contains(otherReal, real),
-                                  () -> "original buffers must not contain one another: " + Arrays.toString(real) + " and " + Arrays.toString(otherReal));
+                    if (contains(real, otherReal) || contains(otherReal, real))
+                        throw new IllegalArgumentException("original buffers must not contain one another: " + Arrays.toString(real) + " and " + Arrays.toString(otherReal));
                     byte[] other = replacements.get(j);
-                    Throws.ifTrue(equalsContent(replacement, other),
-                                  () -> "replacement buffers must be unique: " + Arrays.toString(replacement));
-                    Throws.ifTrue(isPrefix(replacement, other) || isPrefix(other, replacement),
-                                  () -> "replacement buffers must not overlap by prefix: " + Arrays.toString(replacement) + " and " + Arrays.toString(other));
+                    if (equalsContent(replacement, other))
+                        throw new IllegalArgumentException("replacement buffers must be unique: " + Arrays.toString(replacement));
+                    if (isPrefix(replacement, other) || isPrefix(other, replacement))
+                        throw new IllegalArgumentException("replacement buffers must not overlap by prefix: " + Arrays.toString(replacement) + " and " + Arrays.toString(other));
                 }
             }
         }
 
         private static boolean contains(byte[] value, byte[] part)
         {
-            for (int offset = 0; offset <= value.length - part.length; offset++) {
-                if (Arrays.equals(value, offset, offset + part.length, part, 0, part.length)) return true;
-            }
-            return false;
+            return Bytes.indexOf(value, part) >= 0;
         }
 
         private static boolean isPrefix(byte[] prefix, byte[] value)

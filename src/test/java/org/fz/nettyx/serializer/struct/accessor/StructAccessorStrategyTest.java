@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct.accessor;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Getter;
@@ -113,10 +113,10 @@ public class StructAccessorStrategyTest {
 
     @Test
     public void asmAccessorHandlesRuntimeGenericResolution() {
-        Type type = new TypeReference<NestedGeneric<CInt, CChar>>() {}.getType();
+        Type type = new TypeToken<NestedGeneric<CInt, CChar>>() {}.getType();
         assertAsmRoundTrip(type, new byte[]{0, 0, 0, 1, 0, 0, 0, 2, 3});
 
-        Type flexibleArrayType = new TypeReference<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
+        Type flexibleArrayType = new TypeToken<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
         assertAsmRoundTrip(flexibleArrayType, new byte[]{1, 0, 0, 0, 2, 0, 0, 0});
     }
 

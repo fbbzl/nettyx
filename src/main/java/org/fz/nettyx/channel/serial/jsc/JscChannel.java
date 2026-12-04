@@ -4,7 +4,6 @@ package org.fz.nettyx.channel.serial.jsc;
 import com.fazecast.jSerialComm.SerialPort;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
-import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.channel.serial.SerialCommChannel;
 
 import java.io.InputStream;
@@ -53,8 +52,8 @@ public class JscChannel extends SerialCommChannel {
         this.serialPort    = SerialPort.getCommPort(this.remoteAddress.value());
 
         // check comm-port
-        Throws.ifFalse(this.serialPort.openPort(),
-                       () -> new IllegalArgumentException("Unable to open [" + this.remoteAddress.value() + "] port"));
+        if (!this.serialPort.openPort())
+            throw new IllegalArgumentException("Unable to open [" + this.remoteAddress.value() + "] port");
 
         // set config
         this.serialPort.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, config().getOption(JscChannelOption.READ_TIMEOUT), 0);

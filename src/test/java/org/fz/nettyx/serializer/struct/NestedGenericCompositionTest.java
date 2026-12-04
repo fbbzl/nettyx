@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.generic.BigEndianGenericValue;
@@ -43,7 +43,7 @@ import static org.junit.Assert.*;
 public class NestedGenericCompositionTest {
 
     private static final Type PAIR_ARRAY =
-            new TypeReference<GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {}.getType();
+            new TypeToken<GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {}.getType();
 
     @BeforeClass
     public static void scanModels() {
@@ -52,7 +52,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void nestedBranchesPreserveEachArgumentPositionAndLeafValue() {
-        Type type = new TypeReference<GenericBox<GenericPair<GenericBox<CInt>,
+        Type type = new TypeToken<GenericBox<GenericPair<GenericBox<CInt>,
                 GenericTriple<CChar, GenericBox<CLong4>, GenericPair<CChar, CInt>>>>>() {}.getType();
         byte[] expected = ByteBuffer.allocate(14).order(ByteOrder.nativeOrder())
                 .putInt(0x12345678).put((byte) 7).putInt(-123456789).put((byte) -9).putInt(42).array();
@@ -70,7 +70,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void repeatedNestedArgumentsDoNotShareDecodedInstances() {
-        Type type = new TypeReference<GenericPair<GenericBox<CInt>, GenericBox<CInt>>>() {}.getType();
+        Type type = new TypeToken<GenericPair<GenericBox<CInt>, GenericBox<CInt>>>() {}.getType();
         byte[] expected = ints(11, 22);
         GenericPair<GenericBox<CInt>, GenericBox<CInt>> bean = decode(type, expected);
 
@@ -85,7 +85,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void innermostStructControlsBigEndianInsideLittleEndianWrappers() {
-        Type type = new TypeReference<LittleEndianGenericValue<GenericBox<BigEndianGenericValue<CInt>>>>()
+        Type type = new TypeToken<LittleEndianGenericValue<GenericBox<BigEndianGenericValue<CInt>>>>()
                 {}.getType();
         byte[] expected = {1, 2, 3, 4};
         LittleEndianGenericValue<GenericBox<BigEndianGenericValue<CInt>>> bean = decode(type, expected);
@@ -96,7 +96,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void innermostStructControlsLittleEndianInsideBigEndianWrappers() {
-        Type type = new TypeReference<BigEndianGenericValue<GenericBox<LittleEndianGenericValue<CInt>>>>()
+        Type type = new TypeToken<BigEndianGenericValue<GenericBox<LittleEndianGenericValue<CInt>>>>()
                 {}.getType();
         byte[] expected = {4, 3, 2, 1};
         BigEndianGenericValue<GenericBox<LittleEndianGenericValue<CInt>>> bean = decode(type, expected);
@@ -182,7 +182,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void genericWrapperCanContainAnArrayOfOtherGenericWrappers() {
-        Type type = new TypeReference<GenericBox<GenericStructArrayBean<GenericBox<CInt>>>>() {}.getType();
+        Type type = new TypeToken<GenericBox<GenericStructArrayBean<GenericBox<CInt>>>>() {}.getType();
         byte[] expected = ints(3, 5, 7);
         GenericBox<GenericStructArrayBean<GenericBox<CInt>>> bean = decode(type, expected);
 
@@ -195,7 +195,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void fixedGenericArraysCanBeNestedInsideFixedGenericArrays() {
-        Type type = new TypeReference<FixedArray<FixedArray<GenericBox<CInt>>>>() {}.getType();
+        Type type = new TypeToken<FixedArray<FixedArray<GenericBox<CInt>>>>() {}.getType();
         byte[] expected = ints(11, 22, 33, 44);
         FixedArray<FixedArray<GenericBox<CInt>>> bean = decode(type, expected);
 
@@ -226,7 +226,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void parameterizedInheritanceSubstitutesAlreadyParameterizedArguments() {
-        Type type = new TypeReference<Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType();
+        Type type = new TypeToken<Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType();
         byte[] expected = ByteBuffer.allocate(9).order(ByteOrder.nativeOrder())
                 .putInt(13).put((byte) 17).putInt(19).array();
         Hierarchy<GenericBox<CChar>, GenericBox<CInt>> bean = decode(type, expected);
@@ -239,7 +239,7 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void inheritedGenericArrayResolvesItsNestedElementType() {
-        Type type = new TypeReference<WrappedArray<GenericPair<CInt, CChar>>>() {}.getType();
+        Type type = new TypeToken<WrappedArray<GenericPair<CInt, CChar>>>() {}.getType();
         byte[] expected = pairBytes(21, 31);
         WrappedArray<GenericPair<CInt, CChar>> bean = decode(type, expected);
 
@@ -251,8 +251,8 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void nestedRootsWithSwappedTypeArgumentsStayIsolatedWhenInterleaved() {
-        Type first = new TypeReference<GenericBox<GenericPair<CInt, CChar>>>() {}.getType();
-        Type second = new TypeReference<GenericBox<GenericPair<CChar, CInt>>>() {}.getType();
+        Type first = new TypeToken<GenericBox<GenericPair<CInt, CChar>>>() {}.getType();
+        Type second = new TypeToken<GenericBox<GenericPair<CChar, CInt>>>() {}.getType();
         for (int repeat = 0; repeat < 12; repeat++) {
             assertSwappedRoots(first, second, repeat + 1);
         }
@@ -260,8 +260,8 @@ public class NestedGenericCompositionTest {
 
     @Test(timeout = 15_000)
     public void nestedRootsWithSwappedTypeArgumentsStayIsolatedAcrossThreads() throws Exception {
-        Type first = new TypeReference<GenericBox<GenericPair<CInt, CChar>>>() {}.getType();
-        Type second = new TypeReference<GenericBox<GenericPair<CChar, CInt>>>() {}.getType();
+        Type first = new TypeToken<GenericBox<GenericPair<CInt, CChar>>>() {}.getType();
+        Type second = new TypeToken<GenericBox<GenericPair<CChar, CInt>>>() {}.getType();
         ExecutorService executor = Executors.newFixedThreadPool(4);
         try {
             List<Future<?>> tasks = new ArrayList<>();
@@ -283,11 +283,11 @@ public class NestedGenericCompositionTest {
 
     @Test
     public void deeplyNestedUnsupportedLeafTypesAreRejected() {
-        Type stringLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<String>>>>() {}.getType();
-        Type arrayLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<CInt[]>>>>() {}.getType();
-        Type wildcardLeaf = new TypeReference<GenericBox<GenericBox<GenericBox<? extends CInt>>>>()
+        Type stringLeaf = new TypeToken<GenericBox<GenericBox<GenericBox<String>>>>() {}.getType();
+        Type arrayLeaf = new TypeToken<GenericBox<GenericBox<GenericBox<CInt[]>>>>() {}.getType();
+        Type wildcardLeaf = new TypeToken<GenericBox<GenericBox<GenericBox<? extends CInt>>>>()
                 {}.getType();
-        Type rawLeaf = new TypeReference<GenericBox<GenericBox<GenericBox>>>() {}.getType();
+        Type rawLeaf = new TypeToken<GenericBox<GenericBox<GenericBox>>>() {}.getType();
         for (Type type : new Type[]{stringLeaf, arrayLeaf, wildcardLeaf, rawLeaf}) {
             assertThrows(type.getTypeName(), TypeJudgmentException.class, () -> decode(type, ints(42)));
         }

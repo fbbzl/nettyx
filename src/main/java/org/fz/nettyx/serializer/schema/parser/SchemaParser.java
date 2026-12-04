@@ -1,10 +1,10 @@
 package org.fz.nettyx.serializer.schema.parser;
 
-import cn.hutool.core.text.CharSequenceUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.google.common.base.Strings;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.serializer.schema.Schema;
 import org.fz.nettyx.serializer.schema.Schema.SchemaField;
@@ -141,7 +141,7 @@ interface SchemaParser
             throw new StructDefinitionException(context + " field [" + key + "] must be a scalar value, location: [" + location + "]");
 
         String text = value.asText().trim();
-        return CharSequenceUtil.emptyToNull(text);
+        return Strings.emptyToNull(text);
     }
 
     static ByteOrder parseEndian(String endian, String schemaName, String location)

@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.codec.model.GenericPair;
@@ -12,6 +12,7 @@ import org.fz.nettyx.serializer.basic.c.signed.CChar;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import java.lang.reflect.Type;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -193,7 +194,7 @@ public class StructCycleValidationTest {
     public void rejectsFlexibleGenericArgumentBeforeAnotherFieldWithoutConsumingBytes()
     {
         scan(GenericPair.class, CycleStructs.FlexibleTail.class);
-        TypeReference<GenericPair<CycleStructs.FlexibleTail, CChar>> type = new TypeReference<>() {};
+        Type type = new TypeToken<GenericPair<CycleStructs.FlexibleTail, CChar>>() {}.getType();
         GenericPair<CycleStructs.FlexibleTail, CChar> value = new GenericPair<>();
         value.setFirst(new CycleStructs.FlexibleTail());
         value.setSecond(new CChar(2));
@@ -201,7 +202,7 @@ public class StructCycleValidationTest {
         try {
             assertThrows(StructDefinitionException.class, () -> StructSerializer.toByteBuf(type, value, buffer));
             assertEquals(1, buffer.writerIndex());
-            assertThrows(StructDefinitionException.class, () -> StructSerializer.toStruct(type.getType(), buffer));
+            assertThrows(StructDefinitionException.class, () -> StructSerializer.toStruct(type, buffer));
             assertEquals(0, buffer.readerIndex());
         }
         finally {
@@ -213,13 +214,13 @@ public class StructCycleValidationTest {
     public void rejectsInvalidGenericArrayLayoutBeforeWritingDefaultElement()
     {
         scan(GenericPair.class, CycleStructs.FlexibleTail.class);
-        TypeReference<GenericPair<CycleStructs.FlexibleTail, CChar>> type = new TypeReference<>() {};
+        Type type = new TypeToken<GenericPair<CycleStructs.FlexibleTail, CChar>>() {}.getType();
         StructSerializer serializer = new StructSerializer(type);
         GenericPair<?, ?>[] values = {null};
         ByteBuf output = Unpooled.buffer();
         try {
             assertThrows(StructDefinitionException.class,
-                         () -> serializer.writeStructArray(values, type.getType(), 1, output, false));
+                         () -> serializer.writeStructArray(values, type, 1, output, false));
             assertEquals(0, output.writerIndex());
         }
         finally {
@@ -231,14 +232,14 @@ public class StructCycleValidationTest {
     public void acceptsFlexibleGenericArgumentInLastField()
     {
         scan(GenericPair.class, CycleStructs.FlexibleTail.class);
-        TypeReference<GenericPair<CChar, CycleStructs.FlexibleTail>> type = new TypeReference<>() {};
+        Type type = new TypeToken<GenericPair<CChar, CycleStructs.FlexibleTail>>() {}.getType();
         ByteBuf input = Unpooled.wrappedBuffer(new byte[]{1, 2, 3});
         ByteBuf output = Unpooled.buffer();
         try {
             GenericPair<CChar, CycleStructs.FlexibleTail> value = StructSerializer.toStruct(type, input);
             assertEquals(Byte.valueOf((byte) 1), value.getFirst().value());
             assertEquals(2, value.getSecond().getPayload().length);
-            StructSerializer.toByteBuf(type.getType(), value, output);
+            StructSerializer.toByteBuf(type, value, output);
             assertEquals(0x010203, output.readUnsignedMedium());
             assertFalse(output.isReadable());
         }

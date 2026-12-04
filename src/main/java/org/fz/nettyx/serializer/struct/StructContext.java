@@ -1,10 +1,5 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.annotation.AnnotationUtil;
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.bean.PropDesc;
-import cn.hutool.core.util.ClassUtil;
-import cn.hutool.core.util.ModifierUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
@@ -22,7 +17,9 @@ import org.fz.nettyx.serializer.basic.Basic;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
@@ -30,9 +27,6 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
-import static cn.hutool.core.annotation.AnnotationUtil.hasAnnotation;
-import static cn.hutool.core.util.ModifierUtil.hasModifier;
-import static org.fz.erwin.lambda.LambdaMetas.lambdaConstructor;
 import static org.fz.nettyx.serializer.struct.StructFieldHandler.DEFAULT_STRUCT_FIELD_HANDLER;
 
 /**
@@ -80,7 +74,7 @@ public class StructContext {
         if (handlerAnnotation != null)
         {
             Supplier<H> handlerSupplier =
-                    (Supplier<H>) lambdaConstructor(ANNOTATION_HANDLER_MAPPING_CACHE.get(handlerAnnotation.annotationType()));
+                    (Supplier<H>) StructReflection.constructor(ANNOTATION_HANDLER_MAPPING_CACHE.get(handlerAnnotation.annotationType()));
 
             StructFieldHandler handler = (StructFieldHandler) handlerSupplier.get();
             handler.doValid(handlerAnnotation, field);
@@ -95,7 +89,7 @@ public class StructContext {
     static <A extends Annotation> A getHandlerAnnotation(Field field)
     {
         Iterator<Annotation> iterator =
-                Stream.of(AnnotationUtil.getAnnotations(field, false))
+                Stream.of(field.getAnnotations())
                       .filter(annotation -> ANNOTATION_HANDLER_MAPPING_CACHE.containsKey(annotation.annotationType()))
                       .iterator();
         // means will use handler to handle this field
@@ -158,6 +152,18 @@ public class StructContext {
         @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
         public static class StructField {
 
+            /** Returns the serializable fields in wire order, with subclass fields first. */
+            public static Field[] fieldsOf(Class<?> type)
+            {
+                List<Field> fields = new ArrayList<>();
+                for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+                    for (Field field : current.getDeclaredFields()) {
+                        if (legalStructField(field)) fields.add(field);
+                    }
+                }
+                return fields.toArray(Field[]::new);
+            }
+
             public static boolean legalStructField(Field field)
             {
                 return !Modifier.isStatic(field.getModifiers()) && !isIgnore(field);
@@ -165,7 +171,7 @@ public class StructContext {
 
             public static boolean isIgnore(Field field)
             {
-                return hasAnnotation(field, Ignore.class) || hasModifier(field, ModifierUtil.ModifierType.TRANSIENT);
+                return field.isAnnotationPresent(Ignore.class) || Modifier.isTransient(field.getModifiers());
             }
 
             ByteOrder           byteOrder;
@@ -185,9 +191,9 @@ public class StructContext {
                 this.byteOrder      = byteOrder;
                 this.wrapped        = field;
                 this.type           = typeSupplier(field);
-                PropDesc property   = validateProperty(field);
-                this.getterName     = property.getGetter().getName();
-                this.setterName     = property.getSetter().getName();
+                StructReflection.Property property = validateProperty(field);
+                this.getterName     = property.getter().getName();
+                this.setterName     = property.setter().getName();
                 this.annotation     = getHandlerAnnotation(field);
                 this.handleSupplier = getHandlerSupplier(this.annotation, field);
 
@@ -197,7 +203,7 @@ public class StructContext {
                     if (Basic.class.isAssignableFrom(clazz) && Basic.class != clazz) {
                         initCategory = StructDefinition.Category.BASIC;
                     }
-                    else if (AnnotationUtil.hasAnnotation(clazz, Struct.class)) {
+                    else if (Struct.Endian.findStruct(clazz) != null) {
                         initCategory = StructDefinition.Category.STRUCT;
                     }
                 }
@@ -230,20 +236,20 @@ public class StructContext {
                 return (H) handleSupplier.get();
             }
 
-            private static PropDesc validateProperty(Field field)
+            private static StructReflection.Property validateProperty(Field field)
             {
-                PropDesc property = BeanUtil.getBeanDesc(field.getDeclaringClass()).getProp(field.getName());
-                if (property.getGetter() == null || property.getSetter() == null) {
+                StructReflection.Property property = StructReflection.accessors(field);
+                if (property.getter() == null || property.setter() == null) {
                     throw new SerializeException("struct field must be a readable and writable bean property: [" + field + "]");
                 }
 
-                Method getter = property.getGetter();
-                Method setter = property.getSetter();
-                boolean valid = ClassUtil.isPublic(getter)
-                                && !ClassUtil.isStatic(getter)
+                Method getter = property.getter();
+                Method setter = property.setter();
+                boolean valid = Modifier.isPublic(getter.getModifiers())
+                                && !Modifier.isStatic(getter.getModifiers())
                                 && getter.getReturnType() == field.getType()
-                                && ClassUtil.isPublic(setter)
-                                && !ClassUtil.isStatic(setter)
+                                && Modifier.isPublic(setter.getModifiers())
+                                && !Modifier.isStatic(setter.getModifiers())
                                 && setter.getReturnType() == void.class
                                 && setter.getParameterTypes()[0] == field.getType();
                 if (!valid) throw new SerializeException("invalid bean getter or setter for struct field: [" + field + "]");

@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.codec.model.*;
@@ -28,42 +28,42 @@ public class ComplexGenericStructTest extends AbstractStructSerializerTest {
     public void testNestedGeneric() {
         byte[] bytes = new byte[9];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<NestedGeneric<CInt, CChar>>() {}, bytes);
+        assertRoundTrip(new TypeToken<NestedGeneric<CInt, CChar>>() {}, bytes);
     }
 
     @Test
     public void testNestedArrayGeneric() {
         byte[] bytes = new byte[22];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<NestedArrayGeneric<CInt, CChar>>() {}, bytes);
+        assertRoundTrip(new TypeToken<NestedArrayGeneric<CInt, CChar>>() {}, bytes);
     }
 
     @Test
     public void testDeepNestedParameterized() {
         byte[] bytes = new byte[10];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<GenericBox<GenericPair<GenericTriple<CInt, CChar, CLong4>, CChar>>>() {}, bytes);
+        assertRoundTrip(new TypeToken<GenericBox<GenericPair<GenericTriple<CInt, CChar, CLong4>, CChar>>>() {}, bytes);
     }
 
     @Test
     public void testDerivedGeneric() {
         byte[] bytes = new byte[5];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<DerivedGeneric<CInt, CChar>>() {}, bytes);
+        assertRoundTrip(new TypeToken<DerivedGeneric<CInt, CChar>>() {}, bytes);
     }
 
     @Test
     public void testStructBoundedGeneric() {
         byte[] bytes = new byte[5];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<StructBoundedGeneric<Bill>>() {}, bytes);
+        assertRoundTrip(new TypeToken<StructBoundedGeneric<Bill>>() {}, bytes);
     }
 
     @Test
     public void testInterfaceImplGeneric() {
         byte[] bytes = new byte[4];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<InterfaceImplGeneric<CInt>>() {}, bytes);
+        assertRoundTrip(new TypeToken<InterfaceImplGeneric<CInt>>() {}, bytes);
     }
 
     @Test
@@ -71,17 +71,17 @@ public class ComplexGenericStructTest extends AbstractStructSerializerTest {
         byte[] bytes = new byte[128];
         Arrays.fill(bytes, (byte) 67);
 
-        ReusedGeneric<CInt> intVersion = toStruct(new TypeReference<ReusedGeneric<CInt>>() {}, Unpooled.wrappedBuffer(bytes));
+        ReusedGeneric<CInt> intVersion = toStruct(new TypeToken<ReusedGeneric<CInt>>() {}.getType(), Unpooled.wrappedBuffer(bytes));
         assertNotNull(intVersion);
         ByteBuf intBytesBuf = Unpooled.buffer();
-        toByteBuf(new TypeReference<ReusedGeneric<CInt>>() {}, intVersion, intBytesBuf);
+        toByteBuf(new TypeToken<ReusedGeneric<CInt>>() {}.getType(), intVersion, intBytesBuf);
         byte[] intBytes = new byte[intBytesBuf.readableBytes()];
         intBytesBuf.readBytes(intBytes);
 
-        ReusedGeneric<CChar> charVersion = toStruct(new TypeReference<ReusedGeneric<CChar>>() {}, Unpooled.wrappedBuffer(bytes));
+        ReusedGeneric<CChar> charVersion = toStruct(new TypeToken<ReusedGeneric<CChar>>() {}.getType(), Unpooled.wrappedBuffer(bytes));
         assertNotNull(charVersion);
         ByteBuf charBytesBuf = Unpooled.buffer();
-        toByteBuf(new TypeReference<ReusedGeneric<CChar>>() {}, charVersion, charBytesBuf);
+        toByteBuf(new TypeToken<ReusedGeneric<CChar>>() {}.getType(), charVersion, charBytesBuf);
         byte[] charBytes = new byte[charBytesBuf.readableBytes()];
         charBytesBuf.readBytes(charBytes);
 
