@@ -1,7 +1,5 @@
 package org.fz.nettyx.serializer.schema.type;
 
-import cn.hutool.core.convert.Convert;
-import cn.hutool.core.lang.ClassScanner;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.util.internal.logging.InternalLogger;
@@ -52,21 +50,25 @@ import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuLong4;
 import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuLong8;
 import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuLongLong;
 import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuShort;
+import org.fz.nettyx.util.ClassDiscovery;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Modifier;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.ByteOrder;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Resolves {@link Basic} types by their Java simple class names.
@@ -97,11 +99,12 @@ public class BasicTypeResolver
     private static final Map<Class<? extends Basic<?>>, Constructor<?>>   VALUE_CONSTRUCTOR_CACHE = new ConcurrentHashMap<>(64);
 
     static {
-        Set<Class<?>> scanned = ClassScanner.scanPackage(
-                Basic.class.getPackageName(),
-                clazz -> Basic.class.isAssignableFrom(clazz)
-                         && clazz != Basic.class
-                         && !Modifier.isAbstract(clazz.getModifiers()));
+        Set<Class<?>> scanned = ClassDiscovery.scan(Basic.class.getPackageName()).stream()
+                .filter(clazz -> Basic.class.isAssignableFrom(clazz)
+                                 && clazz != Basic.class
+                                 && !Modifier.isAbstract(clazz.getModifiers()))
+                .sorted(Comparator.comparing(Class::getName))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         registerBasicTypes(BASIC_TYPE_CACHE, scanned);
     }
@@ -161,7 +164,7 @@ public class BasicTypeResolver
             Constructor<?> valueConstructor = VALUE_CONSTRUCTOR_CACHE.computeIfAbsent(basicClass, BasicTypeResolver::findValueConstructor);
             Class<?>       parameterType    = valueConstructor.getParameterTypes()[0];
 
-            return basicClass.cast(valueConstructor.newInstance(Convert.convert(parameterType, value)));
+            return basicClass.cast(valueConstructor.newInstance(BasicTypeResolverValueConverter.convert(parameterType, value)));
         }
         catch (SerializeException serializeError) {
             throw serializeError;
@@ -245,9 +248,9 @@ public class BasicTypeResolver
                       CuLongLong.class, CuInt64T.class, CppuLong8.class, CppuLongLong.class),
         FLOAT(CFloat.class, (buf, order, value) -> new CFloat(floatValue(value)).write(buf, order), CppFloat.class),
         DOUBLE(CDouble.class, (buf, order, value) -> new CDouble(doubleValue(value)).write(buf, order), CppDouble.class),
-        BOOLEAN(CppBool.class, (buf, order, value) -> new CppBool(Convert.convert(Boolean.class, value)).write(buf, order)),
+        BOOLEAN(CppBool.class, (buf, order, value) -> new CppBool(BasicTypeResolverValueConverter.convert(Boolean.class, value)).write(buf, order)),
         CHAR16(CppChar16T.class, (buf, order, value) ->
-                new CppChar16T(Convert.convert(Character.class, value)).write(buf, order));
+                new CppChar16T(BasicTypeResolverValueConverter.convert(Character.class, value)).write(buf, order));
 
         private static final BigInteger MAX_UNSIGNED_LONG              = BigInteger.ONE.shiftLeft(Long.SIZE).subtract(BigInteger.ONE);
         private static final BigDecimal MIN_UNSIGNED_DECIMAL_EXCLUSIVE = new BigDecimal("-1");
@@ -286,9 +289,9 @@ public class BasicTypeResolver
             if (value instanceof BigDecimal decimal)
                 return unsignedDecimalValue(decimal, maximumExclusive, maximum.longValue(), typeName);
             if (value instanceof CharSequence)
-                return unsignedDecimalValue(Convert.convert(BigDecimal.class, value), maximumExclusive, maximum.longValue(), typeName);
+                return unsignedDecimalValue(BasicTypeResolverValueConverter.convert(BigDecimal.class, value), maximumExclusive, maximum.longValue(), typeName);
 
-            Long number = value instanceof Number numeric ? numeric.longValue() : Convert.convert(Long.class, value);
+            Long number = value instanceof Number numeric ? numeric.longValue() : BasicTypeResolverValueConverter.convert(Long.class, value);
             if (number == null || number < 0 || number > maximum.longValue())
                 throw unsignedValueOutOfRange(value, maximum, typeName);
             return number;
@@ -312,7 +315,7 @@ public class BasicTypeResolver
             BigDecimal decimal = switch (value) {
                 case BigDecimal number -> number;
                 case Number number -> new BigDecimal(number.toString());
-                case null, default -> Convert.convert(BigDecimal.class, value);
+                case null, default -> BasicTypeResolverValueConverter.convert(BigDecimal.class, value);
             };
 
             if (!isUnsignedDecimalInRange(decimal, MAX_UNSIGNED_LONG_EXCLUSIVE))
@@ -334,22 +337,22 @@ public class BasicTypeResolver
 
         private static int intValue(Object value)
         {
-            return value instanceof Number number ? number.intValue() : Convert.toInt(value);
+            return value instanceof Number number ? number.intValue() : BasicTypeResolverValueConverter.convertQuietly(Integer.class, value);
         }
 
         private static long longValue(Object value)
         {
-            return value instanceof Number number ? number.longValue() : Convert.toLong(value);
+            return value instanceof Number number ? number.longValue() : BasicTypeResolverValueConverter.convertQuietly(Long.class, value);
         }
 
         private static float floatValue(Object value)
         {
-            return value instanceof Number number ? number.floatValue() : Convert.toFloat(value);
+            return value instanceof Number number ? number.floatValue() : BasicTypeResolverValueConverter.convertQuietly(Float.class, value);
         }
 
         private static double doubleValue(Object value)
         {
-            return value instanceof Number number ? number.doubleValue() : Convert.toDouble(value);
+            return value instanceof Number number ? number.doubleValue() : BasicTypeResolverValueConverter.convertQuietly(Double.class, value);
         }
     }
 

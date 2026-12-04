@@ -1,7 +1,6 @@
 package org.fz.nettyx.serializer.struct.annotation;
 
 import io.netty.buffer.ByteBuf;
-import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.StructFieldHandlerException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructContext;
@@ -14,7 +13,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 import java.lang.reflect.*;
 
-import static cn.hutool.core.util.ReflectUtil.getFields;
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
@@ -70,7 +68,7 @@ public @interface ToArray {
         {
             Type componentType = getComponentType(root, fieldType);
 
-            Throws.ifTrue(componentType == Object.class, () -> new TypeJudgmentException(field));
+            if (componentType == Object.class) throw new TypeJudgmentException(field);
 
             int length = toArray.length();
 
@@ -92,7 +90,7 @@ public @interface ToArray {
         {
             Type componentType = getComponentType(root, fieldType);
 
-            Throws.ifTrue(componentType == Object.class, () -> new TypeJudgmentException(field));
+            if (componentType == Object.class) throw new TypeJudgmentException(field);
 
             int length = toArray.length();
 
@@ -130,7 +128,7 @@ public @interface ToArray {
             if (toArray.length() < 0 && !toArray.flexible())
                 throw new StructFieldHandlerException("array field must use @ToArray to assign array length or be flexible");
             if (toArray.flexible()) {
-                Field[] structFields = getFields(field.getDeclaringClass(), StructField::legalStructField);
+                Field[] structFields = StructField.fieldsOf(field.getDeclaringClass());
 
                 if (!structFields[structFields.length - 1].equals(field)) {
                     throw new StructFieldHandlerException("flexible array field must be the last field");

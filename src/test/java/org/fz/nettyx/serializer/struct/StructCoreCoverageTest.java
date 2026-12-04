@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.support.BigEndianLeaf;
@@ -63,9 +63,9 @@ public class StructCoreCoverageTest {
 
     @Test
     public void publicEntryPointsSupportClassAndParameterizedRoots() {
-        TypeReference<GenericBox<CInt>> reference = new TypeReference<>() {};
-        StructSerializer parameterized = new StructSerializer(reference);
-        assertEquals(reference.getType(), parameterized.getType());
+        Type type = new TypeToken<GenericBox<CInt>>() {}.getType();
+        StructSerializer parameterized = new StructSerializer(type);
+        assertEquals(type, parameterized.getType());
         assertEquals(AccessorBean.class, new StructSerializer(AccessorBean.class).getType());
 
         ByteBuf classOutput = Unpooled.buffer();
@@ -80,9 +80,9 @@ public class StructCoreCoverageTest {
 
             GenericBox<CInt> box = new GenericBox<>();
             box.setValue(new CInt(7));
-            StructSerializer.toByteBuf(reference, box, genericOutput);
+            StructSerializer.toByteBuf(type, box, genericOutput);
             assertArrayEquals(nativeSeven, bytes(genericOutput));
-            assertEquals(Integer.valueOf(7), StructSerializer.<GenericBox<CInt>>toStruct(reference, genericInput).getValue().value());
+            assertEquals(Integer.valueOf(7), StructSerializer.<GenericBox<CInt>>toStruct(type, genericInput).getValue().value());
 
             assertThrows(SerializeException.class,
                          () -> StructSerializer.toByteBuf(AccessorBean.class, null, classOutput));
@@ -198,8 +198,8 @@ public class StructCoreCoverageTest {
 
     @Test
     public void typeJudgmentResolvesClassesParameterizedTypesAndVariables() throws Exception {
-        Type basicRoot = new TypeReference<GenericBox<CInt>>() {}.getType();
-        Type structRoot = new TypeReference<GenericBox<BigEndianLeaf>>() {}.getType();
+        Type basicRoot = new TypeToken<GenericBox<CInt>>() {}.getType();
+        Type structRoot = new TypeToken<GenericBox<BigEndianLeaf>>() {}.getType();
         TypeVariable<?> variable = GenericBox.class.getTypeParameters()[0];
 
         StructSerializer basicSerializer = new StructSerializer(basicRoot);
@@ -376,9 +376,9 @@ public class StructCoreCoverageTest {
         StructField generic = field(GenericBox.class, "value");
         assertThrows(TypeJudgmentException.class, () -> generic.type(GenericBox.class));
         assertThrows(TypeJudgmentException.class, () -> generic.type(String.class));
-        Type unrelatedParameterized = new TypeReference<List<String>>() {}.getType();
+        Type unrelatedParameterized = new TypeToken<List<String>>() {}.getType();
         assertThrows(TypeJudgmentException.class, () -> generic.type(unrelatedParameterized));
-        Type unrelatedClassHierarchy = new TypeReference<GenericPair<CInt, CInt>>() {}.getType();
+        Type unrelatedClassHierarchy = new TypeToken<GenericPair<CInt, CInt>>() {}.getType();
         assertThrows(TypeJudgmentException.class, () -> generic.type(unrelatedClassHierarchy));
         assertThrows(TypeJudgmentException.class, () -> generic.type(unknownType()));
 

@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.beanmodel.generic.GenericStructArrayBean;
@@ -46,77 +46,77 @@ public class DeepGenericTypeResolutionTest {
     @Parameterized.Parameters(name = "{0}")
     public static List<Object[]> cases() throws Exception {
         return List.of(
-                fieldCase("four nested boxes", new TypeReference<
-                        GenericBox<GenericBox<GenericBox<GenericBox<CInt>>>>>() {},
-                          GenericBox.class, "value", new TypeReference<GenericBox<GenericBox<GenericBox<CInt>>>>() {}),
-                fieldCase("pair first nested branch", new TypeReference<
-                        GenericPair<GenericBox<GenericPair<CInt, CChar>>, GenericTriple<CChar, CInt, CLong4>>>() {},
-                          GenericPair.class, "first", new TypeReference<GenericBox<GenericPair<CInt, CChar>>>() {}),
-                fieldCase("pair second nested branch", new TypeReference<
-                        GenericPair<GenericBox<GenericPair<CInt, CChar>>, GenericTriple<CChar, CInt, CLong4>>>() {},
-                          GenericPair.class, "second", new TypeReference<GenericTriple<CChar, CInt, CLong4>>() {}),
-                fieldCase("pair first swapped", new TypeReference<
-                        GenericPair<GenericBox<CChar>, GenericBox<CInt>>>() {},
-                          GenericPair.class, "first", new TypeReference<GenericBox<CChar>>() {}),
-                fieldCase("pair second swapped", new TypeReference<
-                        GenericPair<GenericBox<CChar>, GenericBox<CInt>>>() {},
-                          GenericPair.class, "second", new TypeReference<GenericBox<CInt>>() {}),
-                fieldCase("triple first", new TypeReference<
+                fieldCase("four nested boxes", new TypeToken<
+                        GenericBox<GenericBox<GenericBox<GenericBox<CInt>>>>>() {}.getType(),
+                          GenericBox.class, "value", new TypeToken<GenericBox<GenericBox<GenericBox<CInt>>>>() {}.getType()),
+                fieldCase("pair first nested branch", new TypeToken<
+                        GenericPair<GenericBox<GenericPair<CInt, CChar>>, GenericTriple<CChar, CInt, CLong4>>>() {}.getType(),
+                          GenericPair.class, "first", new TypeToken<GenericBox<GenericPair<CInt, CChar>>>() {}.getType()),
+                fieldCase("pair second nested branch", new TypeToken<
+                        GenericPair<GenericBox<GenericPair<CInt, CChar>>, GenericTriple<CChar, CInt, CLong4>>>() {}.getType(),
+                          GenericPair.class, "second", new TypeToken<GenericTriple<CChar, CInt, CLong4>>() {}.getType()),
+                fieldCase("pair first swapped", new TypeToken<
+                        GenericPair<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType(),
+                          GenericPair.class, "first", new TypeToken<GenericBox<CChar>>() {}.getType()),
+                fieldCase("pair second swapped", new TypeToken<
+                        GenericPair<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType(),
+                          GenericPair.class, "second", new TypeToken<GenericBox<CInt>>() {}.getType()),
+                fieldCase("triple first", new TypeToken<
                         GenericTriple<GenericBox<CChar>, GenericPair<CInt, CChar>, GenericBox<GenericBox<CLong4>>>>()
-                        {}, GenericTriple.class, "first", new TypeReference<GenericBox<CChar>>() {}),
-                fieldCase("triple second", new TypeReference<
+                        {}.getType(), GenericTriple.class, "first", new TypeToken<GenericBox<CChar>>() {}.getType()),
+                fieldCase("triple second", new TypeToken<
                         GenericTriple<GenericBox<CChar>, GenericPair<CInt, CChar>, GenericBox<GenericBox<CLong4>>>>()
-                        {}, GenericTriple.class, "second", new TypeReference<GenericPair<CInt, CChar>>() {}),
-                fieldCase("triple third", new TypeReference<
+                        {}.getType(), GenericTriple.class, "second", new TypeToken<GenericPair<CInt, CChar>>() {}.getType()),
+                fieldCase("triple third", new TypeToken<
                         GenericTriple<GenericBox<CChar>, GenericPair<CInt, CChar>, GenericBox<GenericBox<CLong4>>>>()
-                        {}, GenericTriple.class, "third", new TypeReference<GenericBox<GenericBox<CLong4>>>() {}),
-                fieldCase("fixed generic array", new TypeReference<
-                        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {},
+                        {}.getType(), GenericTriple.class, "third", new TypeToken<GenericBox<GenericBox<CLong4>>>() {}.getType()),
+                fieldCase("fixed generic array", new TypeToken<
+                        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {}.getType(),
                           GenericStructArrayBean.class, "fixed",
-                          new TypeReference<GenericBox<GenericPair<CInt, CChar>>[]>() {}),
-                fieldCase("flexible generic array", new TypeReference<
-                        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {},
+                          new TypeToken<GenericBox<GenericPair<CInt, CChar>>[]>() {}.getType()),
+                fieldCase("flexible generic array", new TypeToken<
+                        GenericStructArrayBean<GenericBox<GenericPair<CInt, CChar>>>>() {}.getType(),
                           GenericStructArrayBean.class, "flexible",
-                          new TypeReference<GenericBox<GenericPair<CInt, CChar>>[]>() {}),
-                fieldCase("inherited nested first", new TypeReference<
-                        Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}, Base.class, "first",
-                          new TypeReference<GenericPair<GenericBox<GenericBox<CInt>>, GenericBox<CChar>>>() {}),
-                fieldCase("inherited nested second", new TypeReference<
-                        Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}, Base.class, "second",
-                          new TypeReference<GenericBox<GenericBox<CInt>>>() {}),
+                          new TypeToken<GenericBox<GenericPair<CInt, CChar>>[]>() {}.getType()),
+                fieldCase("inherited nested first", new TypeToken<
+                        Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType(), Base.class, "first",
+                          new TypeToken<GenericPair<GenericBox<GenericBox<CInt>>, GenericBox<CChar>>>() {}.getType()),
+                fieldCase("inherited nested second", new TypeToken<
+                        Hierarchy<GenericBox<CChar>, GenericBox<CInt>>>() {}.getType(), Base.class, "second",
+                          new TypeToken<GenericBox<GenericBox<CInt>>>() {}.getType()),
                 fieldCase("concrete inherited first", ConcreteHierarchy.class, Base.class, "first",
-                          new TypeReference<GenericPair<GenericBox<CInt>, CChar>>() {}),
+                          new TypeToken<GenericPair<GenericBox<CInt>, CChar>>() {}.getType()),
                 fieldCase("concrete inherited second", ConcreteHierarchy.class, Base.class, "second",
-                          new TypeReference<GenericBox<CInt>>() {}),
-                fieldCase("inherited generic array", new TypeReference<WrappedArray<GenericPair<CInt, CChar>>>() {},
-                          FixedArray.class, "values", new TypeReference<GenericBox<GenericPair<CInt, CChar>>[]>() {}),
-                fieldCase("array of generic arrays", new TypeReference<FixedArray<FixedArray<GenericBox<CInt>>>>()
-                        {}, FixedArray.class, "values", new TypeReference<FixedArray<GenericBox<CInt>>[]>() {}),
-                fieldCase("nested upper wildcard captured", new TypeReference<GenericBox<
-                        GenericPair<? extends GenericBox<CInt>, CChar>>>() {}, GenericBox.class, "value",
-                          new TypeReference<GenericPair<? extends GenericBox<CInt>, CChar>>() {}),
-                fieldCase("nested lower wildcard preserved", new TypeReference<GenericBox<
-                        GenericPair<CInt, ? super GenericBox<CChar>>>>() {}, GenericBox.class, "value",
-                          new TypeReference<GenericPair<CInt, ? super GenericBox<CChar>>>() {}),
-                fieldCase("upper capture and lower wildcard bounds", new TypeReference<GenericBox<
-                        GenericPair<? extends GenericBox<CInt>, ? super GenericBox<CChar>>>>() {},
-                          GenericBox.class, "value", new TypeReference<
-                        GenericPair<? extends GenericBox<CInt>, ? super GenericBox<CChar>>>() {}),
-                fieldCase("array as nested argument preserved", new TypeReference<
-                        GenericBox<GenericPair<CInt[], CChar>>>() {}, GenericBox.class, "value",
-                          new TypeReference<GenericPair<CInt[], CChar>>() {}),
-                fieldCase("array argument inside generic array", new TypeReference<
-                        FixedArray<GenericBox<CInt[]>>>() {}, FixedArray.class, "values",
-                          new TypeReference<GenericBox<CInt[]>[]>() {}),
-                fieldCase("repeated inherited argument", new TypeReference<
-                        Middle<GenericBox<CInt>, GenericBox<CChar>>>() {}, Base.class, "first",
-                          new TypeReference<GenericPair<GenericBox<CInt>, GenericBox<CChar>>>() {}),
-                fieldCase("type variables with same name stay scoped", new TypeReference<
-                        Middle<GenericBox<CInt>, GenericBox<CChar>>>() {}, Base.class, "second",
-                          new TypeReference<GenericBox<CInt>>() {}),
-                fieldCase("inherited branch as type argument", new TypeReference<
-                        Hierarchy<FixedArray<CChar>, GenericPair<CInt, CChar>>>() {}, Base.class, "second",
-                          new TypeReference<GenericBox<GenericPair<CInt, CChar>>>() {})
+                          new TypeToken<GenericBox<CInt>>() {}.getType()),
+                fieldCase("inherited generic array", new TypeToken<WrappedArray<GenericPair<CInt, CChar>>>() {}.getType(),
+                          FixedArray.class, "values", new TypeToken<GenericBox<GenericPair<CInt, CChar>>[]>() {}.getType()),
+                fieldCase("array of generic arrays", new TypeToken<FixedArray<FixedArray<GenericBox<CInt>>>>()
+                        {}.getType(), FixedArray.class, "values", new TypeToken<FixedArray<GenericBox<CInt>>[]>() {}.getType()),
+                fieldCase("nested upper wildcard captured", new TypeToken<GenericBox<
+                        GenericPair<? extends GenericBox<CInt>, CChar>>>() {}.getType(), GenericBox.class, "value",
+                          new TypeToken<GenericPair<? extends GenericBox<CInt>, CChar>>() {}.getType()),
+                fieldCase("nested lower wildcard preserved", new TypeToken<GenericBox<
+                        GenericPair<CInt, ? super GenericBox<CChar>>>>() {}.getType(), GenericBox.class, "value",
+                          new TypeToken<GenericPair<CInt, ? super GenericBox<CChar>>>() {}.getType()),
+                fieldCase("upper capture and lower wildcard bounds", new TypeToken<GenericBox<
+                        GenericPair<? extends GenericBox<CInt>, ? super GenericBox<CChar>>>>() {}.getType(),
+                          GenericBox.class, "value", new TypeToken<
+                        GenericPair<? extends GenericBox<CInt>, ? super GenericBox<CChar>>>() {}.getType()),
+                fieldCase("array as nested argument preserved", new TypeToken<
+                        GenericBox<GenericPair<CInt[], CChar>>>() {}.getType(), GenericBox.class, "value",
+                          new TypeToken<GenericPair<CInt[], CChar>>() {}.getType()),
+                fieldCase("array argument inside generic array", new TypeToken<
+                        FixedArray<GenericBox<CInt[]>>>() {}.getType(), FixedArray.class, "values",
+                          new TypeToken<GenericBox<CInt[]>[]>() {}.getType()),
+                fieldCase("repeated inherited argument", new TypeToken<
+                        Middle<GenericBox<CInt>, GenericBox<CChar>>>() {}.getType(), Base.class, "first",
+                          new TypeToken<GenericPair<GenericBox<CInt>, GenericBox<CChar>>>() {}.getType()),
+                fieldCase("type variables with same name stay scoped", new TypeToken<
+                        Middle<GenericBox<CInt>, GenericBox<CChar>>>() {}.getType(), Base.class, "second",
+                          new TypeToken<GenericBox<CInt>>() {}.getType()),
+                fieldCase("inherited branch as type argument", new TypeToken<
+                        Hierarchy<FixedArray<CChar>, GenericPair<CInt, CChar>>>() {}.getType(), Base.class, "second",
+                          new TypeToken<GenericBox<GenericPair<CInt, CChar>>>() {}.getType())
         );
     }
 
@@ -161,10 +161,6 @@ public class DeepGenericTypeResolutionTest {
 
     private static Object[] fieldCase(String name, Type root, Class<?> owner, String field, Type expected)
             throws NoSuchFieldException {
-        return new Object[]{name, unwrap(root), owner.getDeclaredField(field).getGenericType(), unwrap(expected)};
-    }
-
-    private static Type unwrap(Type type) {
-        return type instanceof TypeReference<?> reference ? reference.getType() : type;
+        return new Object[]{name, root, owner.getDeclaredField(field).getGenericType(), expected};
     }
 }

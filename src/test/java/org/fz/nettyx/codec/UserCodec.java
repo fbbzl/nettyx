@@ -1,6 +1,6 @@
 package org.fz.nettyx.codec;
 
-import cn.hutool.core.date.StopWatch;
+import com.google.common.base.Stopwatch;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.internal.logging.InternalLogger;
@@ -30,23 +30,21 @@ public class UserCodec extends StructCodec<User<CLong4, Wife<CuLong8, Son<CLong4
 
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf msg, List<Object> out) {
-        StopWatch stopWatch = StopWatch.create("decode");
-        stopWatch.start("decode");
+        Stopwatch stopwatch = Stopwatch.createStarted();
         super.decode(ctx, msg, out);
-        stopWatch.stop();
+        stopwatch.stop();
 
-        log.info(stopWatch.prettyPrint(TimeUnit.MICROSECONDS));
+        log.info("decode: {} us", stopwatch.elapsed(TimeUnit.MICROSECONDS));
     }
 
     @Override
     protected void encode(ChannelHandlerContext ctx,
                           User<CLong4, Wife<CuLong8, Son<CLong4, Bill>>, GirlFriend> struct, ByteBuf out) {
 
-        StopWatch stopWatch = StopWatch.create("encode");
-        stopWatch.start("encode");
+        Stopwatch stopwatch = Stopwatch.createStarted();
 
         super.encode(ctx, struct, out);
-        stopWatch.stop();
-        log.info(stopWatch.prettyPrint(TimeUnit.MICROSECONDS));
+        stopwatch.stop();
+        log.info("encode: {} us", stopwatch.elapsed(TimeUnit.MICROSECONDS));
     }
 }

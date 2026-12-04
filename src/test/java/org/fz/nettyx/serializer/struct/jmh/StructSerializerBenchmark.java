@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct.jmh;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.codec.model.You;
@@ -11,6 +11,7 @@ import org.openjdk.jmh.runner.RunnerException;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
+import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
@@ -32,7 +33,7 @@ import static org.fz.nettyx.serializer.struct.StructSerializer.toStruct;
 @Measurement(iterations = 5, time = 1)
 public class StructSerializerBenchmark {
 
-    private static final TypeReference<You> YOU_TYPE = new TypeReference<>() {};
+    private static final Type YOU_TYPE = new TypeToken<You>() {}.getType();
 
     private byte[] bytes;
     private You    struct;

@@ -1,7 +1,6 @@
 package org.fz.nettyx.template;
 
-import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.map.SafeConcurrentHashMap;
+import com.google.common.collect.Maps;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.*;
 import io.netty.util.AttributeKey;
@@ -10,7 +9,6 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.FieldDefaults;
-import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.listener.ActionChannelFutureListener;
 import org.fz.nettyx.util.ChannelState;
 
@@ -21,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -47,13 +46,14 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
 
     protected AbstractMultiChannelTemplate(Map<K, S> addressMap) {
         this.addressMap = addressMap;
-        this.bootstrapMap = new SafeConcurrentHashMap<>(MapUtil.map(addressMap, this::newBootstrap));
+        this.bootstrapMap = new ConcurrentHashMap<>();
+        if (addressMap != null) addressMap.forEach((key, address) -> bootstrapMap.put(key, newBootstrap(key, address)));
     }
 
     public ChannelFuture connect(K key)
     {
         Bootstrap bootstrap = getBootstrapMap().get(key);
-        Throws.ifNull(bootstrap, () -> "can not find config by key [" + key + "]");
+        if (bootstrap == null) throw new IllegalArgumentException("can not find config by key [" + key + "]");
         ChannelFuture channelFuture = bootstrap.clone().connect();
         channelFuture.addListener(new ActionChannelFutureListener().whenSuccess((l, cf) -> this.storeChannel(cf)));
         return channelFuture;
@@ -139,7 +139,10 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
     }
 
     public Map<K, ChannelFuture> connectAll() {
-        return MapUtil.map(addressMap, (k, v) -> this.connect(k));
+        if (addressMap == null || addressMap.isEmpty()) return Maps.newHashMap();
+        Map<K, ChannelFuture> futures = Maps.newHashMapWithExpectedSize(addressMap.size());
+        addressMap.forEach((key, address) -> futures.put(key, connect(key)));
+        return futures;
     }
 
     protected Bootstrap newBootstrap(K key, S remoteAddress)
@@ -196,7 +199,7 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
          */
         public ChannelStorage()
         {
-            this.storage = new SafeConcurrentHashMap<>(8);
+            this.storage = new ConcurrentHashMap<>(8);
         }
 
         /**
@@ -206,7 +209,7 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
          */
         public ChannelStorage(int initialCapacity)
         {
-            this.storage = new SafeConcurrentHashMap<>(initialCapacity);
+            this.storage = new ConcurrentHashMap<>(initialCapacity);
         }
 
         /**
@@ -216,7 +219,7 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
          */
         public ChannelStorage(Map<K, Channel> channelMap)
         {
-            this.storage = new SafeConcurrentHashMap<>(channelMap);
+            this.storage = new ConcurrentHashMap<>(channelMap);
         }
 
         /**
@@ -242,7 +245,7 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
                 float loadFactor,
                 int   concurrencyLevel)
         {
-            this.storage = new SafeConcurrentHashMap<>(initialCapacity, loadFactor, concurrencyLevel);
+            this.storage = new ConcurrentHashMap<>(initialCapacity, loadFactor, concurrencyLevel);
         }
 
         public synchronized Channel compute(K key, BiFunction<? super K, ? super Channel, ? extends Channel> remappingFunction)

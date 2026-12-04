@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.schema;
 
-import cn.hutool.core.util.ObjectUtil;
+import com.google.common.base.MoreObjects;
 import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -155,7 +155,7 @@ public class Schema
 
         public static SchemaField charField(String name, int length, Charset charset)
         {
-            return new SchemaField(SchemaField.Kind.CHAR, name, null, length, null, ObjectUtil.defaultIfNull(charset, StandardCharsets.UTF_8), null);
+            return new SchemaField(SchemaField.Kind.CHAR, name, null, length, null, MoreObjects.firstNonNull(charset, StandardCharsets.UTF_8), null);
         }
 
         public static SchemaField bytesField(String name, int length)

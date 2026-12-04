@@ -1,6 +1,6 @@
 package org.fz.nettyx.codec;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.valid.AccessorBean;
@@ -67,7 +67,7 @@ public class StructCodecTest {
     @Test
     public void inheritedCodecUsesTheStructParameterRatherThanTheFirstSubclassParameter() {
         IntBoxCodec codec = new IntBoxCodec();
-        assertEquals(new TypeReference<GenericBox<CInt>>() {}.getType(), codec.getType());
+        assertEquals(new TypeToken<GenericBox<CInt>>() {}.getType(), codec.getType());
         GenericBox<CInt> box = new GenericBox<>();
         box.setValue(new CInt(0x01020304));
         ByteBuf buffer = Unpooled.buffer();

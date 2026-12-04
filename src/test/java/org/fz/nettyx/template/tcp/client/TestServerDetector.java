@@ -1,6 +1,5 @@
 package org.fz.nettyx.template.tcp.client;
 
-import cn.hutool.core.util.StrUtil;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
@@ -24,7 +23,7 @@ public class TestServerDetector extends RemoteDetector<String> {
 
     @Override
     public boolean checkResponse(String response) {
-        return StrUtil.equals(response, "ack");
+        return "ack".equals(response);
     }
 
     @Override

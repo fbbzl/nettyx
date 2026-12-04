@@ -1,10 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.annotation.AnnotationUtil;
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.lang.ClassScanner;
-import cn.hutool.core.lang.Filter;
-import cn.hutool.core.util.ClassUtil;
+import com.google.common.collect.ObjectArrays;
 import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import lombok.AccessLevel;
@@ -13,6 +9,7 @@ import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.basic.Basic;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
+import org.fz.nettyx.util.ClassDiscovery;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
@@ -22,17 +19,11 @@ import java.lang.reflect.Type;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-import static cn.hutool.core.text.CharSequenceUtil.EMPTY;
-import static cn.hutool.core.util.ArrayUtil.append;
-import static cn.hutool.core.util.ArrayUtil.defaultIfEmpty;
-import static cn.hutool.core.util.ArrayUtil.removeNull;
-import static cn.hutool.core.util.ReflectUtil.getFields;
-import static org.fz.erwin.lambda.LambdaMetas.lambdaConstructor;
 import static org.fz.nettyx.serializer.struct.StructContext.ANNOTATION_HANDLER_MAPPING_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.BASIC_CONSTRUCTOR_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.BASIC_SIZE_CACHE;
@@ -49,14 +40,15 @@ import static org.fz.nettyx.serializer.struct.StructContext.STRUCT_DEFINITION_CA
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 final class StructScanner
 {
-    private static final String[] ALL_PACKAGES = { EMPTY };
+    private static final String[] ALL_PACKAGES = { "" };
 
     String[] basePackages;
 
     StructScanner(String... basePackages)
     {
         // Keep full-classpath scanning when no package is specified.
-        this.basePackages = defaultIfEmpty(removeNull(basePackages), ALL_PACKAGES);
+        String[] explicit = Arrays.stream(basePackages).filter(Objects::nonNull).toArray(String[]::new);
+        this.basePackages = explicit.length == 0 ? ALL_PACKAGES : explicit;
     }
 
     void scan()
@@ -101,15 +93,11 @@ final class StructScanner
 
     private Set<Class<?>> classesForScan()
     {
-        Set<Class<?>> classesForScan = HashSet.newHashSet(256);
-
-        Filter<Class<?>> scanCondition = this::isScannableClass;
-
-        for (String pack : append(basePackages, ClassUtil.getPackage(StructContext.class))) {
-            classesForScan.addAll(ClassScanner.scanAllPackage(pack, scanCondition));
-        }
         // Schema and Struct share basic types, even when only model packages are requested.
-        classesForScan.addAll(ClassScanner.scanAllPackage(Basic.class.getPackageName(), scanCondition));
+        String[] packages = ObjectArrays.concat(basePackages, StructContext.class.getPackageName());
+        Set<Class<?>> classesForScan = ClassDiscovery.scan(ObjectArrays.concat(packages, Basic.class.getPackageName()));
+        classesForScan.removeIf(type -> !isScannableClass(type));
+
 
         StructContext.log.debug("serializer context finished scanning, base-packages: {}", Arrays.toString(basePackages));
 
@@ -118,8 +106,9 @@ final class StructScanner
 
     private boolean isScannableClass(Class<?> clazz)
     {
-        if (!ClassUtil.isNormalClass(clazz)) return false;
-        return !ClassUtil.isJdkClass(clazz);
+        if (!StructReflection.isConcreteClass(clazz)) return false;
+        String name = clazz.getName();
+        return !name.startsWith("java.") && !name.startsWith("javax.") && clazz.getClassLoader() != null;
     }
 
     private void scanHandler(Set<Class<?>> classes)
@@ -142,7 +131,7 @@ final class StructScanner
         Map<Class<?>, StructDefinition> definitions = HashMap.newHashMap(256);
         for (Class<?> clazz : classes) {
             try {
-                if (AnnotationUtil.hasAnnotation(clazz, Struct.class)) {
+                if (Struct.Endian.findStruct(clazz) != null) {
                     definitions.put(clazz, createStructDefinition(clazz));
                 }
             }
@@ -165,13 +154,13 @@ final class StructScanner
 
     private StructDefinition createStructDefinition(Class<?> clazz) throws NoSuchMethodException
     {
-        if (ClassUtil.isAbstractOrInterface(clazz))
+        if (Modifier.isAbstract(clazz.getModifiers()))
             throw new SerializeException("struct class can not be interface or abstract: [" + clazz + "]");
         if (Modifier.isPrivate(clazz.getModifiers()))
             throw new SerializeException("struct class can not be private: [" + clazz + "]");
 
-        Field[] structFields = getFields(clazz, StructDefinition.StructField::legalStructField);
-        if (structFields.length > 0 && !BeanUtil.isBean(clazz))
+        Field[] structFields = StructDefinition.StructField.fieldsOf(clazz);
+        if (structFields.length > 0 && !StructReflection.isBean(clazz))
             throw new SerializeException("struct class must be a JavaBean: [" + clazz + "]");
 
         Constructor<?> constructor = clazz.getDeclaredConstructor();
@@ -191,7 +180,7 @@ final class StructScanner
                 if (isBasic)
                 {
                     BASIC_CONSTRUCTOR_CACHE.putIfAbsent((Class<? extends Basic<?>>) clazz,
-                                                        lambdaConstructor(clazz, ByteBuf.class, ByteOrder.class));
+                                                        StructReflection.constructor(clazz, ByteBuf.class, ByteOrder.class));
 
                     BASIC_SIZE_CACHE.putIfAbsent(clazz, Basic.reflectForSize((Class<? extends Basic<?>>) clazz));
                 }
@@ -204,7 +193,7 @@ final class StructScanner
 
     private <A extends Annotation> Class<A> getTargetAnnotationType(Class<?> clazz)
     {
-        if (!ClassUtil.isNormalClass(clazz)) return null;
+        if (!StructReflection.isConcreteClass(clazz)) return null;
 
         Type annotationType = TypeToken.of(clazz).resolveType(StructFieldHandler.class.getTypeParameters()[0]).getType();
         return annotationType instanceof Class<?> annotationClass ? (Class<A>) annotationClass : null;

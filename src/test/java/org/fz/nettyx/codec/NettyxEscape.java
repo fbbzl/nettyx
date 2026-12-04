@@ -1,6 +1,6 @@
 package org.fz.nettyx.codec;
 
-import cn.hutool.core.date.StopWatch;
+import com.google.common.base.Stopwatch;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.util.internal.logging.InternalLogger;
@@ -32,16 +32,15 @@ public class NettyxEscape {
         escapeMap.put(HexKit.decode("7e"), HexKit.decode("7d5e"));
         escapeMap.put(HexKit.decode("7d"), HexKit.decode("7d5d"));
 
-        StopWatch stopWatch = StopWatch.create("");
-        stopWatch.start("escape");
+        Stopwatch stopwatch = Stopwatch.createStarted();
         for (int i = 0; i < 1; i++) {
             ByteBuf decode = doEscape(in.duplicate(), escapeMap);
             System.err.println(HexKit.encode(decode));
             decode.release();
         }
-        stopWatch.stop();
+        stopwatch.stop();
 
-        log.info("Nettyx " + stopWatch.prettyPrint(TimeUnit.MILLISECONDS));
+        log.info("Nettyx escape: {} ms", stopwatch.elapsed(TimeUnit.MILLISECONDS));
     }
 
     static boolean equalsContent(byte[] bytes, byte[] buf)

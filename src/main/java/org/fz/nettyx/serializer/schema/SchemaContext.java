@@ -1,6 +1,5 @@
 package org.fz.nettyx.serializer.schema;
 
-import cn.hutool.core.util.ArrayUtil;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import lombok.AccessLevel;
@@ -54,7 +53,7 @@ public class SchemaContext
      */
     public static SchemaContext load(String... locations)
     {
-        if (ArrayUtil.isEmpty(locations))
+        if (locations == null || locations.length == 0)
             throw new StructDefinitionException("at least one struct config location is required");
 
         Map<String, Schema> schemas = new LinkedHashMap<>();

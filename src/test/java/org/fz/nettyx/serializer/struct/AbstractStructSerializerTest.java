@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.junit.BeforeClass;
@@ -24,26 +24,26 @@ public abstract class AbstractStructSerializerTest {
         new StructContext("org.fz.nettyx.codec.model");
     }
 
-    protected static void assertRoundTrip(TypeReference<?> typeRef, byte[] bytes)
+    protected static void assertRoundTrip(TypeToken<?> typeRef, byte[] bytes)
     {
         ByteBuf input = Unpooled.wrappedBuffer(bytes);
         ByteBuf input2 = null;
         ByteBuf out1Buf = Unpooled.buffer();
         ByteBuf out2Buf = Unpooled.buffer();
         try {
-            Object obj = toStruct(typeRef, input);
+            Object obj = toStruct(typeRef.getType(), input);
             assertNotNull(obj);
             assertEquals(bytes.length, input.readerIndex());
 
-            toByteBuf(typeRef, obj, out1Buf);
+            toByteBuf(typeRef.getType(), obj, out1Buf);
             byte[] out1 = new byte[out1Buf.readableBytes()];
             out1Buf.readBytes(out1);
             assertArrayEquals(bytes, out1);
 
             input2 = Unpooled.wrappedBuffer(out1);
-            Object obj2 = toStruct(typeRef, input2);
+            Object obj2 = toStruct(typeRef.getType(), input2);
             assertEquals(out1.length, input2.readerIndex());
-            toByteBuf(typeRef, obj2, out2Buf);
+            toByteBuf(typeRef.getType(), obj2, out2Buf);
             byte[] out2 = new byte[out2Buf.readableBytes()];
             out2Buf.readBytes(out2);
             assertArrayEquals(out1, out2);

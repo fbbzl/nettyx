@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.valid.BasicArrayBean;
@@ -72,7 +72,7 @@ public class StructAnnotationCoverageTest {
         assertNull(ToArray.ToArrayHandler.getComponentType(BasicArrayBean.class, String.class));
         Field genericField = FlexibleGenericBasicArrayBean.class.getDeclaredField("values");
         GenericArrayType genericArray = (GenericArrayType) genericField.getGenericType();
-        Type root = new TypeReference<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
+        Type root = new TypeToken<FlexibleGenericBasicArrayBean<CInt>>() {}.getType();
         assertEquals(CInt.class, ToArray.ToArrayHandler.getComponentType(root, genericArray));
         Type unknown = unknownType();
         assertSame(unknown, ToArray.ToArrayHandler.getComponentType(root, unknown));

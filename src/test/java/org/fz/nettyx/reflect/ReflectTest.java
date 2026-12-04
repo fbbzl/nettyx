@@ -1,7 +1,6 @@
 package org.fz.nettyx.reflect;
 
-import cn.hutool.core.date.StopWatch;
-import cn.hutool.core.util.ReflectUtil;
+import com.google.common.base.Stopwatch;
 import com.esotericsoftware.reflectasm.ConstructorAccess;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
@@ -49,14 +48,14 @@ public class ReflectTest {
         private Integer   i34d;
         private Double    use34rname;
         private Integer   iff34d;
-        private StopWatch usefd34frname = new StopWatch();
+        private Stopwatch usefd34frname = Stopwatch.createUnstarted();
         private Integer   idf34d;
         private long      useas34fdrname;
         private int       id341;
         private char      user34name2;
     }
 
-    private static final Constructor<Order>       refConstruct = ReflectUtil.getConstructor(Order.class);
+    private static final Constructor<Order>       refConstruct;
     private static final MethodHandle             constructorHandle;
     private static final Supplier<Order>          supplier     = Order::new;
     private static final ConstructorAccess<Order> access       = ConstructorAccess.get(Order.class);
@@ -65,6 +64,7 @@ public class ReflectTest {
 
     static {
         try {
+            refConstruct = Order.class.getDeclaredConstructor();
             Lookup lookup = MethodHandles.lookup();
             constructorHandle = lookup.findConstructor(Order.class, methodType(void.class));
 
@@ -90,50 +90,50 @@ public class ReflectTest {
         Order order = new Order();
         for (int round = 0; round < 5; round++) {
             int       times     = 100_000;
-            StopWatch stopWatch = StopWatch.create("");
-//        stopWatch.start("new");
+            Stopwatch stopwatch = Stopwatch.createUnstarted();
+//        stopwatch.reset().start(); // new
 //        for (int i = 0; i < times; i++) {
 //            Order orderNew = new Order();
 //        }
-//        stopWatch.stop();
+//        stopwatch.stop();
 //
-//        stopWatch.start("supplier");
+//        stopwatch.reset().start(); // supplier
 //        for (int i = 0; i < times; i++) {
 //            Order order = supplier.get();
 //        }
-//        stopWatch.stop();
+//        stopwatch.stop();
 //
-//        stopWatch.start("reflect construct");
+//        stopwatch.reset().start(); // reflect construct
 //        for (int i = 0; i < times; i++) {
 //            Order orderRef = refConstruct.newInstance();
 //        }
-//        stopWatch.stop();
+//        stopwatch.stop();
 //
-//        stopWatch.start("method handle");
+//        stopwatch.reset().start(); // method handle
 //        for (int i = 0; i < times; i++) {
 //            Object invoke = constructorHandle.invoke();
 //        }
-//        stopWatch.stop();
+//        stopwatch.stop();
 
-//            stopWatch.start("cglib fast meta factory");
+//            stopwatch.reset().start(); // cglib fast meta factory
 //            for (int i = 0; i < times; i++) {
 //                Order fast = (Order) fastConstructor.newInstance();
 //            }
-//            stopWatch.stop();
+//            stopwatch.stop();
 
-            stopWatch.start("lambda meta factory");
+            stopwatch.start();
             for (int i = 0; i < times; i++) {
                 Order lambda = (Order) orderSupplier.get();
             }
-            stopWatch.stop();
+            stopwatch.stop();
 //
-//            stopWatch.start("reflectAsm");
+//            stopwatch.reset().start(); // reflectAsm
 //            for (int i = 0; i < times; i++) {
 //                Order refAsm = access.newInstance();
 //            }
-//            stopWatch.stop();
+//            stopwatch.stop();
 
-            log.info(stopWatch.prettyPrint(TimeUnit.MILLISECONDS));
+            log.info("lambda meta factory: {} ms", stopwatch.elapsed(TimeUnit.MILLISECONDS));
         }
 
     }

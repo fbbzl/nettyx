@@ -1,6 +1,7 @@
 package org.fz.nettyx.ssl;
 
-import cn.hutool.core.text.CharSequenceUtil;
+import com.google.common.base.CharMatcher;
+import com.google.common.base.Strings;
 import io.netty.handler.ssl.ClientAuth;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
@@ -29,6 +30,8 @@ import java.nio.file.Paths;
 public class OpenSslContextFactory {
 
     private static final InternalLogger log = InternalLoggerFactory.getInstance(OpenSslContextFactory.class);
+    private static final CharMatcher BLANK_PASSWORD_CHARS = CharMatcher.forPredicate(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))
+            .or(CharMatcher.anyOf("\ufeff\u202a\0\u3164\u2800\u200c\u180e"));
     OpenSslConfig  openSslConfig;
 
     public SslContext getServerSslContext() throws SSLException
@@ -37,7 +40,7 @@ public class OpenSslContextFactory {
         Path key  = Paths.get(openSslConfig.key());
         Path root = Paths.get(openSslConfig.root());
         String keyPass = validatedKeyPassword();
-        return CharSequenceUtil.isEmpty(keyPass)
+        return Strings.isNullOrEmpty(keyPass)
                ? getServerSslContext(cert, key, root)
                : getServerSslContext(cert, key, keyPass, root);
     }
@@ -48,7 +51,7 @@ public class OpenSslContextFactory {
         Path key  = Paths.get(openSslConfig.key());
         Path root = Paths.get(openSslConfig.root());
         String keyPass = validatedKeyPassword();
-        return CharSequenceUtil.isEmpty(keyPass)
+        return Strings.isNullOrEmpty(keyPass)
                ? getClientSslContext(cert, key, root)
                : getClientSslContext(cert, key, keyPass, root);
     }
@@ -56,7 +59,7 @@ public class OpenSslContextFactory {
     private String validatedKeyPassword()
     {
         String keyPass = openSslConfig.keyPass();
-        if (!CharSequenceUtil.isEmpty(keyPass) && CharSequenceUtil.isBlank(keyPass))
+        if (!Strings.isNullOrEmpty(keyPass) && BLANK_PASSWORD_CHARS.matchesAllOf(keyPass))
             throw new IllegalArgumentException("Private key password must not contain only whitespace");
         return keyPass;
     }

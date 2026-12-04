@@ -1,6 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
-import cn.hutool.core.lang.TypeReference;
+import com.google.common.reflect.TypeToken;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.codec.model.GenericPair;
 import org.fz.nettyx.codec.model.GenericTriple;
@@ -24,21 +24,21 @@ public class GenericStructTest extends AbstractStructSerializerTest {
     public void testGenericBox() {
         byte[] bytes = new byte[4];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<GenericBox<CInt>>() {}, bytes);
+        assertRoundTrip(new TypeToken<GenericBox<CInt>>() {}, bytes);
     }
 
     @Test
     public void testGenericPair() {
         byte[] bytes = new byte[5];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<GenericPair<CInt, CChar>>() {}, bytes);
+        assertRoundTrip(new TypeToken<GenericPair<CInt, CChar>>() {}, bytes);
     }
 
     @Test
     public void testGenericTriple() {
         byte[] bytes = new byte[9];
         Arrays.fill(bytes, (byte) 67);
-        assertRoundTrip(new TypeReference<GenericTriple<CInt, CChar, CLong4>>() {}, bytes);
+        assertRoundTrip(new TypeToken<GenericTriple<CInt, CChar, CLong4>>() {}, bytes);
     }
 
 }
