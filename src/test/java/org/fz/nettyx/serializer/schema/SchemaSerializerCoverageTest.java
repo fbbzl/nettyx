@@ -10,12 +10,18 @@ import org.junit.Test;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractCollection;
+import java.util.AbstractMap;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Spliterator;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
@@ -57,6 +63,62 @@ public class SchemaSerializerCoverageTest
         finally {
             firstInput.release();
             secondInput.release();
+        }
+    }
+
+    @Test
+    public void decodedMapExposesReadAndMutableViewsOfTheSameEntries() throws Exception
+    {
+        Map<String, Object> values;
+        ByteBuf input = deviceBuffer(1, "first", new byte[]{1, 2});
+        try {
+            values = SERIALIZER.doDeserialize(input);
+        }
+        finally {
+            input.release();
+        }
+
+        assertEquals(7, values.size());
+        assertTrue(values.containsKey("id"));
+        assertFalse(values.containsKey(null));
+        assertEquals(1, values.get("id"));
+        assertNull(values.get("missing"));
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var begin = new CountDownLatch(1);
+            var entries = pool.submit(() -> {
+                begin.await();
+                return values.entrySet();
+            });
+            var keys = pool.submit(() -> {
+                begin.await();
+                assertEquals(1, values.get("id"));
+                return values.keySet();
+            });
+            begin.countDown();
+            var entrySet = entries.get(5, TimeUnit.SECONDS);
+            var keySet = keys.get(5, TimeUnit.SECONDS);
+            var valueView = values.values();
+            assertEquals(List.of("id", "speed", "temperature", "name", "raw", "values", "gps"), List.copyOf(keySet));
+            assertTrue(keySet.spliterator().hasCharacteristics(Spliterator.ORDERED));
+            assertTrue(valueView.spliterator().hasCharacteristics(Spliterator.ORDERED));
+            assertTrue(entrySet.spliterator().hasCharacteristics(Spliterator.ORDERED));
+
+            var iterator = entrySet.iterator();
+            var id = iterator.next();
+            assertEquals(1, id.setValue(99));
+            assertEquals(99, values.get("id"));
+            assertTrue(valueView.contains(99));
+            iterator.remove();
+            assertFalse(keySet.contains("id"));
+            assertFalse(values.containsKey("id"));
+            assertNull(values.get("id"));
+            assertEquals(6, values.size());
+            values.put(null, null);
+            assertTrue(keySet.contains(null));
+            assertTrue(entrySet.contains(new AbstractMap.SimpleEntry<>(null, null)));
+            assertEquals(values, new LinkedHashMap<>(values));
+            assertEquals(new LinkedHashMap<>(values), values);
         }
     }
 

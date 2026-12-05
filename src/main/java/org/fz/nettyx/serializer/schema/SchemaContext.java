@@ -137,11 +137,12 @@ public class SchemaContext
                 if (schemaRef == null) continue;
 
                 String resolved = schemaRef.contains(".") ? schemaRef : schema.namespace() + "." + schemaRef;
-                if (!schemas.containsKey(resolved))
+                Schema referenced = schemas.get(resolved);
+                if (referenced == null)
                     throw new StructDefinitionException(
                             "can not resolve struct reference [" + schemaRef + "], field [" + field.name() + "] of struct [" + schema.fqName() + "]");
 
-                field.setResolvedSchemaRef(resolved);
+                field.resolveSchema(resolved, referenced);
             }
         }
     }

@@ -14,10 +14,10 @@ import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import static org.fz.nettyx.serializer.schema.Schema.SchemaField.ElementKind.SCALAR;
 import static org.fz.nettyx.serializer.schema.Schema.SchemaField.ElementKind.SCHEMA;
@@ -36,11 +36,13 @@ import static org.fz.nettyx.serializer.schema.Schema.SchemaField.Kind.ARRAY;
 public class Schema
 {
 
-    String            namespace;
-    String            name;
-    ByteOrder         byteOrder;
-    List<SchemaField> fields;
-    String[]          fieldNames;
+    String               namespace;
+    String               name;
+    ByteOrder            byteOrder;
+    List<SchemaField>    fields;
+    String[]             fieldNames;
+    @Getter(AccessLevel.NONE)
+    Map<String, Integer> fieldIndexes;
 
     public Schema(String namespace, String name, ByteOrder byteOrder, List<SchemaField> fields)
     {
@@ -48,11 +50,11 @@ public class Schema
         this.name      = name;
         this.byteOrder = byteOrder;
         this.fields    = List.copyOf(fields);
-        Set<String> names = HashSet.newHashSet(this.fields.size());
+        this.fieldIndexes = HashMap.newHashMap(this.fields.size());
         this.fieldNames = new String[this.fields.size()];
         for (int i = 0; i < this.fields.size(); i++) {
             SchemaField field = this.fields.get(i);
-            if (!names.add(field.name()))
+            if (fieldIndexes.put(field.name(), i) != null)
                 throw new StructDefinitionException("duplicated field name [" + field.name() + "] in struct [" + fqName() + "]");
             if (field.flexible() && i != this.fields.size() - 1)
                 throw new StructDefinitionException("flexible array [" + field.name()
@@ -64,6 +66,16 @@ public class Schema
     public String[] fieldNames()
     {
         return Arrays.copyOf(fieldNames, fieldNames.length);
+    }
+
+    Integer fieldIndex(Object key)
+    {
+        return fieldIndexes.get(key);
+    }
+
+    String fieldName(int index)
+    {
+        return fieldNames[index];
     }
 
     /**
@@ -120,6 +132,10 @@ public class Schema
 
         @NonFinal
         String           resolvedSchemaRef;
+
+        @Getter(AccessLevel.NONE)
+        @NonFinal
+        Schema           resolvedSchema;
 
         private SchemaField(
                 Kind kind,
@@ -183,6 +199,18 @@ public class Schema
         void setResolvedSchemaRef(String resolvedSchemaRef)
         {
             this.resolvedSchemaRef = resolvedSchemaRef;
+            this.resolvedSchema = null;
+        }
+
+        void resolveSchema(String resolvedSchemaRef, Schema schema)
+        {
+            this.resolvedSchemaRef = resolvedSchemaRef;
+            this.resolvedSchema = schema;
+        }
+
+        Schema resolvedSchema()
+        {
+            return resolvedSchema;
         }
     }
 }

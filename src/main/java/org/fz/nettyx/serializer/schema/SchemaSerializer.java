@@ -11,6 +11,7 @@ import org.fz.nettyx.serializer.schema.Schema.SchemaField;
 import java.lang.reflect.Array;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.RandomAccess;
+import java.util.Set;
 
 /**
  * Serializes values and reads binary data into a {@link Map} using a schema.
@@ -89,10 +91,12 @@ public final class SchemaSerializer implements Serializer
 
     private Map<String, Object> readSchema(Schema schema, ByteBuf byteBuf)
     {
-        Map<String, Object> values = LinkedHashMap.newLinkedHashMap(schema.fields().size());
-        for (SchemaField field : schema.fields())
-            values.put(field.name(), readField(field, schema.byteOrder(), byteBuf));
-        return values;
+        List<SchemaField> fields = schema.fields();
+        ByteOrder order = schema.byteOrder();
+        Object[] values = new Object[fields.size()];
+        for (int i = 0; i < values.length; i++)
+            values[i] = readField(fields.get(i), order, byteBuf);
+        return new DecodedFields(schema, values);
     }
 
     Object readField(SchemaField field, ByteOrder byteOrder, ByteBuf byteBuf)
@@ -101,7 +105,7 @@ public final class SchemaSerializer implements Serializer
             case SCALAR -> field.readScalar(byteBuf, byteOrder);
             case CHAR -> readCharString(field.length(), field.charset(), byteBuf);
             case BYTES -> readBytes(field.length(), byteBuf);
-            case SCHEMA -> readSchema(context.require(field.resolvedSchemaRef()), byteBuf);
+            case SCHEMA -> readSchema(referencedSchema(field), byteBuf);
             case ARRAY -> readArray(field, byteOrder, byteBuf);
         };
     }
@@ -109,27 +113,29 @@ public final class SchemaSerializer implements Serializer
     private List<Object> readArray(SchemaField field, ByteOrder byteOrder, ByteBuf byteBuf)
     {
         List<Object> elements = new ArrayList<>(field.flexible() ? 10 : field.length());
+        Schema nested = field.resolvedSchema();
 
         if (field.flexible()) {
             while (byteBuf.isReadable()) {
                 int readerIndex = byteBuf.readerIndex();
-                elements.add(readArrayElement(field, byteOrder, byteBuf));
+                elements.add(readArrayElement(field, nested, byteOrder, byteBuf));
                 if (byteBuf.readerIndex() == readerIndex)
                     throw new SerializeException("flexible array element did not consume any bytes, field: [" + field.name() + "]");
             }
         } else {
             for (int i = 0; i < field.length(); i++)
-                 elements.add(readArrayElement(field, byteOrder, byteBuf));
+                 elements.add(readArrayElement(field, nested, byteOrder, byteBuf));
         }
 
         return elements;
     }
 
-    private Object readArrayElement(SchemaField field, ByteOrder byteOrder, ByteBuf byteBuf)
+    private Object readArrayElement(SchemaField field, Schema nested, ByteOrder byteOrder, ByteBuf byteBuf)
     {
+        if (nested != null) return readSchema(nested, byteBuf);
         return switch (field.elementKind()) {
             case SCALAR -> field.readScalar(byteBuf, byteOrder);
-            case SCHEMA -> readSchema(context.require(field.resolvedSchemaRef()), byteBuf);
+            case SCHEMA -> readSchema(referencedSchema(field), byteBuf);
         };
     }
 
@@ -156,18 +162,29 @@ public final class SchemaSerializer implements Serializer
 
     private void writeSchema(Schema schema, Map<String, Object> values, ByteBuf writing)
     {
-        for (SchemaField field : schema.fields())
-            writeField(field, values == null ? null : values.get(field.name()), schema.byteOrder(), writing);
+        List<SchemaField> fields = schema.fields();
+        ByteOrder order = schema.byteOrder();
+        for (int i = 0, size = fields.size(); i < size; i++) {
+            SchemaField field = fields.get(i);
+            writeField(field, values == null ? null : values.get(field.name()), order, writing);
+        }
     }
 
     void writeField(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
     {
-        if (field.kind() == SchemaField.Kind.SCALAR) writeScalarValue(field, value, byteOrder, writing);
-        else if (field.kind() == SchemaField.Kind.CHAR) writeCharString(field.length(), (String) value, field.charset(), writing);
-        else if (field.kind() == SchemaField.Kind.BYTES) writeBytes(field.length(), (byte[]) value, writing);
-        else if (field.kind() == SchemaField.Kind.SCHEMA)
-            writeSchema(context.require(field.resolvedSchemaRef()), (Map<String, Object>) value, writing);
-        else writeArray(field, value, byteOrder, writing);
+        switch (field.kind()) {
+            case SCALAR -> writeScalarValue(field, value, byteOrder, writing);
+            case CHAR -> writeCharString(field.length(), (String) value, field.charset(), writing);
+            case BYTES -> writeBytes(field.length(), (byte[]) value, writing);
+            case SCHEMA -> writeSchema(referencedSchema(field), (Map<String, Object>) value, writing);
+            case ARRAY -> writeArray(field, value, byteOrder, writing);
+        }
+    }
+
+    private Schema referencedSchema(SchemaField field)
+    {
+        Schema resolved = field.resolvedSchema();
+        return resolved == null ? context.require(field.resolvedSchemaRef()) : resolved;
     }
 
     private void writeArray(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
@@ -179,19 +196,21 @@ public final class SchemaSerializer implements Serializer
                                ? collection.iterator()
                                : null;
 
+        Schema nested = field.resolvedSchema();
         for (int i = 0; i < writeCount; i++) {
             Object element = null;
             if (i < valueCount) {
                 element = iterator == null ? elementAt(value, i) : iterator.next();
             }
-            writeArrayElement(field, element, byteOrder, writing);
+            writeArrayElement(field, nested, element, byteOrder, writing);
         }
     }
 
-    private void writeArrayElement(SchemaField field, Object element, ByteOrder byteOrder, ByteBuf writing)
+    private void writeArrayElement(SchemaField field, Schema nested, Object element, ByteOrder byteOrder, ByteBuf writing)
     {
-        if (field.elementKind() == SchemaField.ElementKind.SCALAR) writeScalarValue(field, element, byteOrder, writing);
-        else writeSchema(context.require(field.resolvedSchemaRef()), (Map<String, Object>) element, writing);
+        if (nested != null) writeSchema(nested, (Map<String, Object>) element, writing);
+        else if (field.elementKind() == SchemaField.ElementKind.SCALAR) writeScalarValue(field, element, byteOrder, writing);
+        else writeSchema(referencedSchema(field), (Map<String, Object>) element, writing);
     }
 
     private void writeScalarValue(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
@@ -230,5 +249,76 @@ public final class SchemaSerializer implements Serializer
     {
         if (value instanceof List<?>) return ((List<?>) value).get(index);
         return Array.get(value, index);
+    }
+
+    /** Stores already-decoded fields densely until a mutable collection view or edit is requested. */
+    private static final class DecodedFields extends AbstractMap<String, Object>
+    {
+        private final Schema schema;
+        private volatile Object storage;
+
+        private DecodedFields(Schema schema, Object[] values)
+        {
+            this.schema = schema;
+            this.storage = values;
+        }
+
+        @Override
+        public int size()
+        {
+            Object current = storage;
+            return current instanceof Object[] values ? values.length : ((Map<?, ?>) current).size();
+        }
+
+        @Override
+        public boolean containsKey(Object key)
+        {
+            Object current = storage;
+            return current instanceof Object[] ? schema.fieldIndex(key) != null : ((Map<?, ?>) current).containsKey(key);
+        }
+
+        @Override
+        public Object get(Object key)
+        {
+            Object current = storage;
+            if (!(current instanceof Object[] values)) return ((Map<?, ?>) current).get(key);
+            Integer index = schema.fieldIndex(key);
+            return index == null ? null : values[index];
+        }
+
+        @Override
+        public Object put(String key, Object value)
+        {
+            return mutableMap().put(key, value);
+        }
+
+        @Override
+        public Set<String> keySet()
+        {
+            return mutableMap().keySet();
+        }
+
+        @Override
+        public Collection<Object> values()
+        {
+            return mutableMap().values();
+        }
+
+        @Override
+        public Set<Entry<String, Object>> entrySet()
+        {
+            return mutableMap().entrySet();
+        }
+
+        private synchronized Map<String, Object> mutableMap()
+        {
+            if (storage instanceof Object[] values) {
+                Map<String, Object> map = LinkedHashMap.newLinkedHashMap(values.length);
+                for (int i = 0; i < values.length; i++)
+                    map.put(schema.fieldName(i), values[i]);
+                storage = map;
+            }
+            return (Map<String, Object>) storage;
+        }
     }
 }
