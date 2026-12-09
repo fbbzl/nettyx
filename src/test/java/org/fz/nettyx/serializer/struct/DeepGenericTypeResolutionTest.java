@@ -13,9 +13,9 @@ import org.fz.nettyx.beanmodel.generic.deep.NestedGenericFixtures.WrappedArray;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.codec.model.GenericPair;
 import org.fz.nettyx.codec.model.GenericTriple;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CLong4;
 import org.fz.nettyx.serializer.struct.annotation.ToArray.ToArrayHandler;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -120,11 +120,13 @@ public class DeepGenericTypeResolutionTest {
         );
     }
 
+    String name;
     Type root;
     Type declared;
     Type expected;
 
     public DeepGenericTypeResolutionTest(String name, Type root, Type declared, Type expected) {
+        this.name = name;
         this.root = root;
         this.declared = declared;
         this.expected = expected;
@@ -135,7 +137,7 @@ public class DeepGenericTypeResolutionTest {
         assertResolvedType(StructContext.resolveType(root, declared));
         assertResolvedType(StructContext.resolveType(root, declared));
         if (expected instanceof GenericArrayType array) {
-            assertEquals(array.getGenericComponentType(), ToArrayHandler.getComponentType(root, declared));
+            assertEquals(name, array.getGenericComponentType(), ToArrayHandler.getComponentType(root, declared));
         }
     }
 
@@ -144,18 +146,18 @@ public class DeepGenericTypeResolutionTest {
             && pair.getActualTypeArguments()[0] instanceof WildcardType wildcard
             && wildcard.getLowerBounds().length == 0) {
             // Upper wildcards become capture variables; their generated names carry no type semantics.
-            assertTrue(actual instanceof ParameterizedType);
+            assertTrue(name, actual instanceof ParameterizedType);
             ParameterizedType resolved = (ParameterizedType) actual;
-            assertEquals(pair.getRawType(), resolved.getRawType());
-            assertEquals(pair.getOwnerType(), resolved.getOwnerType());
+            assertEquals(name, pair.getRawType(), resolved.getRawType());
+            assertEquals(name, pair.getOwnerType(), resolved.getOwnerType());
             Type[] arguments = resolved.getActualTypeArguments();
-            assertEquals(pair.getActualTypeArguments().length, arguments.length);
-            assertTrue(arguments[0] instanceof TypeVariable<?>);
-            assertArrayEquals(wildcard.getUpperBounds(), ((TypeVariable<?>) arguments[0]).getBounds());
-            assertEquals(pair.getActualTypeArguments()[1], arguments[1]);
+            assertEquals(name, pair.getActualTypeArguments().length, arguments.length);
+            assertTrue(name, arguments[0] instanceof TypeVariable<?>);
+            assertArrayEquals(name, wildcard.getUpperBounds(), ((TypeVariable<?>) arguments[0]).getBounds());
+            assertEquals(name, pair.getActualTypeArguments()[1], arguments[1]);
         }
         else {
-            assertEquals(expected, actual);
+            assertEquals(name, expected, actual);
         }
     }
 

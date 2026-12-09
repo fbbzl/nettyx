@@ -132,8 +132,16 @@ public class EnhancedOioByteStreamChannelTest
         @Override public ChannelConfig config() { return config; }
         @Override public boolean isOpen() { return open; }
         @Override protected boolean isInputShutdown() { return !open; }
-        @Override protected void doBind(SocketAddress local) { }
-        @Override protected void doConnect(SocketAddress remote, SocketAddress local) { }
+        @Override
+        protected void doBind(SocketAddress local) {
+            // The in-memory stream does not need a local socket.
+        }
+
+        @Override
+        protected void doConnect(SocketAddress remote, SocketAddress local) {
+            // The constructor already activates the in-memory stream.
+        }
+
         @Override protected SocketAddress localAddress0() { return new InetSocketAddress(0); }
         @Override protected SocketAddress remoteAddress0() { return new InetSocketAddress(1); }
 

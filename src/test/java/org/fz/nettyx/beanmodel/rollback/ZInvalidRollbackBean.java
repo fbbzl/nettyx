@@ -1,10 +1,10 @@
 package org.fz.nettyx.beanmodel.rollback;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 
 /**
- * Triggers scan rollback by omitting the accessors for its struct field.
+ * Fails startup validation because its struct field has no bean accessors.
  *
  * @author fengbinbin
  * @version 1.0
@@ -12,5 +12,7 @@ import org.fz.nettyx.serializer.basic.c.signed.CInt;
  */
 @Struct(endian = Struct.Endian.BE)
 public class ZInvalidRollbackBean {
+    // Intentionally omits the accessors required for struct fields.
+    @SuppressWarnings("java:S1068")
     private CInt value;
 }

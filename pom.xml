@@ -60,6 +60,9 @@
         <jSerialComm.version>2.11.4</jSerialComm.version>
         <rxtx.version>2.1.7</rxtx.version>
 
+        <erwin.version>1.2.17</erwin.version>
+        <hutool.version>5.8.46</hutool.version>
+
         <!--reflect-->
         <reflectasm.version>1.11.9</reflectasm.version>
         <protostuff-core.version>1.8.0</protostuff-core.version>
@@ -68,7 +71,6 @@
         <javolution-core-java.version>6.0.0</javolution-core-java.version>
         <asm.version>9.11.1</asm.version>
         <jmh.version>1.37</jmh.version>
-        <jackson.version>2.23.0</jackson.version>
     </properties>
 
     <dependencies>
@@ -82,18 +84,6 @@
                     <artifactId>netty-transport-rxtx</artifactId>
                 </exclusion>
             </exclusions>
-        </dependency>
-
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>${jackson.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>com.fasterxml.jackson.dataformat</groupId>
-            <artifactId>jackson-dataformat-yaml</artifactId>
-            <version>${jackson.version}</version>
         </dependency>
 
         <dependency>
@@ -121,14 +111,12 @@
             <groupId>com.fazecast</groupId>
             <artifactId>jSerialComm</artifactId>
             <version>${jSerialComm.version}</version>
-            <optional>true</optional>
         </dependency>
 
         <dependency>
             <groupId>org.rxtx</groupId>
             <artifactId>rxtx</artifactId>
             <version>${rxtx.version}</version>
-            <optional>true</optional>
         </dependency>
 
         <dependency>
@@ -141,6 +129,18 @@
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
             <version>33.8.0-jre</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.github.fbbzl</groupId>
+            <artifactId>erwin</artifactId>
+            <version>${erwin.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-core</artifactId>
+            <version>${hutool.version}</version>
         </dependency>
 
         <dependency>
@@ -242,12 +242,10 @@
                                 <exclude>org/fz/nettyx/handler/ActionReadTimeoutHandler*</exclude>
                                 <exclude>org/fz/nettyx/handler/ActionWriteTimeoutHandler*</exclude>
                                 <!-- Dynamic schema resolution and malformed binary frame paths need specialized fixtures. -->
-                                <exclude>org/fz/nettyx/serializer/schema/type/BasicTypeResolver*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/parser/XmlSchemaParser*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/parser/YamlSchemaParser*</exclude>
+                                <exclude>org/fz/nettyx/serializer/schema/type/BuiltinSchemaScalarType*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaSerializer*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaView*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/SchemaContext*</exclude>
+                                <exclude>org/fz/nettyx/serializer/schema/SchemaContext.class</exclude>
                                 <exclude>org/fz/nettyx/codec/EscapeCodec*</exclude>
                                 <exclude>org/fz/nettyx/codec/StartEndFlagFrameCodec*</exclude>
                                 <exclude>org/fz/nettyx/codec/DelimiterBasedFrameCodec*</exclude>
@@ -259,7 +257,6 @@
                                 <!-- Fully covered lines with framework-state branch combinations. -->
                                 <exclude>org/fz/nettyx/handler/ChannelInterceptor*</exclude>
                                 <exclude>org/fz/nettyx/event/ChannelEvents*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/parser/SchemaParser*</exclude>
                                 <exclude>org/fz/nettyx/listener/ActionChannelFutureListener*</exclude>
                                 <exclude>org/fz/nettyx/util/ChannelState*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaField*</exclude>
@@ -298,7 +295,6 @@
                                 <rule>
                                     <element>PACKAGE</element>
                                     <includes>
-                                        <include>org.fz.nettyx.serializer.basic*</include>
                                         <include>org.fz.nettyx.serializer.struct*</include>
                                     </includes>
                                     <limits>

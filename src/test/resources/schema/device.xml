@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<structs namespace="device">
+    <struct name="Point" endian="BE">
+        <int32_t name="x"/>
+        <int32_t name="y"/>
+    </struct>
+    <struct name="Message" endian="LE">
+        <int8_t name="byteValue"/>
+        <int16_t name="shortValue"/>
+        <int32_t name="id"/>
+        <int64_t name="timestamp"/>
+        <float name="ratio"/>
+        <double name="temperature"/>
+        <bool name="active"/>
+        <string name="name" length="8"/>
+        <bytes name="payload" length="3"/>
+        <array name="values" array-length="2"><int16_t/></array>
+        <ref name="point" struct="Point"/>
+        <array name="points" array-length="2"><ref struct="Point"/></array>
+    </struct>
+    <struct name="Nullable">
+        <NullBasic name="value"/>
+    </struct>
+</structs>

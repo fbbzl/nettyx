@@ -1,15 +1,19 @@
 package org.fz.nettyx.serializer.struct;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.lang.ClassScanner;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ClassUtil;
 import com.google.common.collect.ObjectArrays;
 import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.exception.SerializeException;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
+import org.fz.nettyx.serializer.struct.StructContext.StructRegistration;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.util.ClassDiscovery;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
@@ -19,15 +23,15 @@ import java.lang.reflect.Type;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.BiFunction;
 
+import static org.fz.erwin.lambda.LambdaMetas.lambdaConstructor;
 import static org.fz.nettyx.serializer.struct.StructContext.ANNOTATION_HANDLER_MAPPING_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.BASIC_CONSTRUCTOR_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.BASIC_SIZE_CACHE;
-import static org.fz.nettyx.serializer.struct.StructContext.STRUCT_DEFINITION_CACHE;
+import static org.fz.nettyx.serializer.struct.StructContext.STRUCT_REGISTRATION_CACHE;
 
 /**
  * Discovers types and generates accessors during context initialization.
@@ -47,66 +51,39 @@ final class StructScanner
     StructScanner(String... basePackages)
     {
         // Keep full-classpath scanning when no package is specified.
-        String[] explicit = Arrays.stream(basePackages).filter(Objects::nonNull).toArray(String[]::new);
+        String[] explicit = ArrayUtil.removeNull(basePackages);
         this.basePackages = explicit.length == 0 ? ALL_PACKAGES : explicit;
     }
 
     void scan()
     {
-        // Serialize scans so rollback cannot overwrite another context's registrations.
+        // Contexts share registration caches, so scans must not interleave.
         synchronized (StructContext.class) {
-            Map<Type, Integer>                                                sizeSnapshot        = new HashMap<>(BASIC_SIZE_CACHE);
-            Map<Class<? extends Basic<?>>, BiFunction<ByteBuf, ByteOrder, ?>> constructorSnapshot = new HashMap<>(BASIC_CONSTRUCTOR_CACHE);
-            Map<Class<?>, StructDefinition>                                   definitionSnapshot  = new HashMap<>(STRUCT_DEFINITION_CACHE);
-
-            Map<Class<? extends Annotation>, Class<? extends StructFieldHandler<? extends Annotation>>> handlerSnapshot = new HashMap<>(ANNOTATION_HANDLER_MAPPING_CACHE);
-
-            boolean completed = false;
-            try {
-                Set<Class<?>> classes = classesForScan();
-                // Field metadata requires handlers and basic types to be registered first.
-                scanHandler(classes);
-                scanBasic(classes);
-                scanStruct(classes);
-                completed = true;
-            }
-            catch (Exception exception) {
-                StructContext.log.error("exception occur while scanning classes", exception);
-                throw exception;
-            }
-            finally {
-                if (!completed) {
-                    // Restore registrations only; already loaded ASM classes cannot be unloaded here.
-                    restoreCache(BASIC_SIZE_CACHE, sizeSnapshot);
-                    restoreCache(BASIC_CONSTRUCTOR_CACHE, constructorSnapshot);
-                    restoreCache(STRUCT_DEFINITION_CACHE, definitionSnapshot);
-                    restoreCache(ANNOTATION_HANDLER_MAPPING_CACHE, handlerSnapshot);
-                }
-            }
+            Set<Class<?>> classes = classesForScan();
+            // Field metadata requires handlers and basic types to be registered first.
+            scanHandler(classes);
+            scanBasic(classes);
+            scanStruct(classes);
         }
     }
 
-    private <K, V> void restoreCache(Map<K, V> cache, Map<K, V> snapshot)
+    Set<Class<?>> classesForScan()
     {
-        cache.keySet().removeIf(key -> !snapshot.containsKey(key));
-    }
-
-    private Set<Class<?>> classesForScan()
-    {
-        // Schema and Struct share basic types, even when only model packages are requested.
+        Set<Class<?>> classes = HashSet.newHashSet(256);
         String[] packages = ObjectArrays.concat(basePackages, StructContext.class.getPackageName());
-        Set<Class<?>> classesForScan = ClassDiscovery.scan(ObjectArrays.concat(packages, Basic.class.getPackageName()));
-        classesForScan.removeIf(type -> !isScannableClass(type));
-
+        // Schema and Struct share basic types, even when only model packages are requested.
+        for (String basePackage : ObjectArrays.concat(packages, Basic.class.getPackageName())) {
+            classes.addAll(ClassScanner.scanAllPackage(basePackage, this::isScannableClass));
+        }
 
         StructContext.log.debug("serializer context finished scanning, base-packages: {}", Arrays.toString(basePackages));
 
-        return classesForScan;
+        return classes;
     }
 
     private boolean isScannableClass(Class<?> clazz)
     {
-        if (!StructReflection.isConcreteClass(clazz)) return false;
+        if (!ClassUtil.isNormalClass(clazz)) return false;
         String name = clazz.getName();
         return !name.startsWith("java.") && !name.startsWith("javax.") && clazz.getClassLoader() != null;
     }
@@ -143,13 +120,17 @@ final class StructScanner
             }
         }
 
-        Map<Class<?>, StructDefinition> allDefinitions = new HashMap<>(STRUCT_DEFINITION_CACHE);
+        Map<Class<?>, StructDefinition> allDefinitions = HashMap.newHashMap(STRUCT_REGISTRATION_CACHE.size() + definitions.size());
+        STRUCT_REGISTRATION_CACHE.forEach((type, registration) -> allDefinitions.put(type, registration.definition()));
         allDefinitions.putAll(definitions);
         StructTypeResolver.validateLayouts(allDefinitions);
 
-        // Validate the whole batch before generating accessors and publishing definitions.
+        // Publish only entries for which both layout validation and accessor generation succeeded.
         StructAccessorFactory.generate(definitions.values());
-        STRUCT_DEFINITION_CACHE.putAll(definitions);
+        Map<Class<?>, StructRegistration> registrations = HashMap.newHashMap(definitions.size());
+        definitions.forEach((type, definition) -> registrations.put(type,
+                new StructRegistration(definition, StructAccessorFactory.get(definition))));
+        STRUCT_REGISTRATION_CACHE.putAll(registrations);
     }
 
     private StructDefinition createStructDefinition(Class<?> clazz) throws NoSuchMethodException
@@ -160,7 +141,7 @@ final class StructScanner
             throw new SerializeException("struct class can not be private: [" + clazz + "]");
 
         Field[] structFields = StructDefinition.StructField.fieldsOf(clazz);
-        if (structFields.length > 0 && !StructReflection.isBean(clazz))
+        if (structFields.length > 0 && !BeanUtil.isBean(clazz))
             throw new SerializeException("struct class must be a JavaBean: [" + clazz + "]");
 
         Constructor<?> constructor = clazz.getDeclaredConstructor();
@@ -180,7 +161,7 @@ final class StructScanner
                 if (isBasic)
                 {
                     BASIC_CONSTRUCTOR_CACHE.putIfAbsent((Class<? extends Basic<?>>) clazz,
-                                                        StructReflection.constructor(clazz, ByteBuf.class, ByteOrder.class));
+                                                        lambdaConstructor(clazz, ByteBuf.class, ByteOrder.class));
 
                     BASIC_SIZE_CACHE.putIfAbsent(clazz, Basic.reflectForSize((Class<? extends Basic<?>>) clazz));
                 }
@@ -193,7 +174,7 @@ final class StructScanner
 
     private <A extends Annotation> Class<A> getTargetAnnotationType(Class<?> clazz)
     {
-        if (!StructReflection.isConcreteClass(clazz)) return null;
+        if (!ClassUtil.isNormalClass(clazz)) return null;
 
         Type annotationType = TypeToken.of(clazz).resolveType(StructFieldHandler.class.getTypeParameters()[0]).getType();
         return annotationType instanceof Class<?> annotationClass ? (Class<A>) annotationClass : null;

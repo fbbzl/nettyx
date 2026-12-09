@@ -15,9 +15,9 @@ import org.fz.nettyx.codec.model.GenericPair;
 import org.fz.nettyx.codec.model.GenericTriple;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CLong4;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -288,8 +288,9 @@ public class NestedGenericCompositionTest {
         Type wildcardLeaf = new TypeToken<GenericBox<GenericBox<GenericBox<? extends CInt>>>>()
                 {}.getType();
         Type rawLeaf = new TypeToken<GenericBox<GenericBox<GenericBox>>>() {}.getType();
+        byte[] input = ints(42);
         for (Type type : new Type[]{stringLeaf, arrayLeaf, wildcardLeaf, rawLeaf}) {
-            assertThrows(type.getTypeName(), TypeJudgmentException.class, () -> decode(type, ints(42)));
+            assertThrows(type.getTypeName(), TypeJudgmentException.class, () -> decode(type, input));
         }
     }
 

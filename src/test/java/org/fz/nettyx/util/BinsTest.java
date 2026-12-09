@@ -77,15 +77,15 @@ public class BinsTest {
     public void testGetByte() {
         Bins bins = Bins.fromInt(0x12345678);
         // Extract bits by position
-        int bits24_31 = bins.getByte(24, 8);
-        assertEquals(0x12, bits24_31 & 0xFF);
+        int highByte = bins.getByte(24, 8);
+        assertEquals(0x12, highByte & 0xFF);
     }
 
     @Test
     public void testGetShort() {
         Bins bins = Bins.fromInt(0x12345678);
-        int bits16_31 = bins.getShort(16, 16);
-        assertEquals(0x1234, bits16_31 & 0xFFFF);
+        int highShort = bins.getShort(16, 16);
+        assertEquals(0x1234, highShort & 0xFFFF);
     }
 
     @Test
@@ -185,8 +185,9 @@ public class BinsTest {
         assertThrows(IndexOutOfBoundsException.class, () -> bins.getInt(0, -1));
         assertThrows(IndexOutOfBoundsException.class, () -> bins.getInt(7, 2));
         assertThrows(NullPointerException.class, () -> bins.replace(0, (Bins) null));
-        assertThrows(IndexOutOfBoundsException.class, () -> bins.replace(-1, Bins.fromByte(0)));
-        assertThrows(IndexOutOfBoundsException.class, () -> bins.replace(1, Bins.fromByte(0)));
+        Bins replacement = Bins.fromByte(0);
+        assertThrows(IndexOutOfBoundsException.class, () -> bins.replace(-1, replacement));
+        assertThrows(IndexOutOfBoundsException.class, () -> bins.replace(1, replacement));
     }
 
     @Test

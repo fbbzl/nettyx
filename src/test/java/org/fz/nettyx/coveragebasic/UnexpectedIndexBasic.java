@@ -1,7 +1,7 @@
 package org.fz.nettyx.coveragebasic;
 
 import io.netty.buffer.ByteBuf;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 
 import java.nio.ByteOrder;
 
@@ -20,7 +20,9 @@ public class UnexpectedIndexBasic extends Basic<Integer> {
 
     @Override public int size() { return 0; }
     @Override public boolean hasSigned() { return true; }
-    @Override public void write(ByteBuf writingBuf, ByteOrder byteOrder) { }
+    @Override public void write(ByteBuf writingBuf, ByteOrder byteOrder) {
+        // Reflection exercises only the constructor's read path, so writes are unused here.
+    }
 
     @Override
     protected Integer read(ByteBuf readingBuf, ByteOrder byteOrder) {

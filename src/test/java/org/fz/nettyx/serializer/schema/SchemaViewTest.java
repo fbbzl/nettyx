@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
@@ -33,8 +33,26 @@ import static org.junit.Assert.*;
  */
 public class SchemaViewTest
 {
-    private static final SchemaContext CONTEXT = SchemaContext.load("schema/device.json");
-    private static final SchemaContext UNSIGNED_CONTEXT = SchemaContext.load("schema/device.json", "schema/unsigned.json");
+    static {
+        SchemaTypeRegister.register("NullBasic", Byte.BYTES, (buffer, order) -> {
+            int value = buffer.readUnsignedByte();
+            return value == 0 ? null : value;
+        }, (buffer, order, value) -> buffer.writeByte(value == null ? 0 : (Integer) value));
+
+        SchemaTypeRegister.register("CTestHugeInteger", Long.BYTES, (buffer, order) -> {
+            long bits = order == ByteOrder.LITTLE_ENDIAN ? buffer.readLongLE() : buffer.readLong();
+            return bits == 0 ? BigInteger.ONE.shiftLeft(2048) : new FractionalConversion();
+        }, (buffer, order, value) -> {
+            long bits = ((BigInteger) value).longValue();
+            if (order == ByteOrder.LITTLE_ENDIAN)
+                buffer.writeLongLE(bits);
+            else
+                buffer.writeLong(bits);
+        });
+    }
+
+    private static final SchemaContext CONTEXT = SchemaContext.load("schema/device.xml");
+    private static final SchemaContext UNSIGNED_CONTEXT = SchemaContext.load("schema/device.xml", "schema/unsigned.xml");
     private static final int MESSAGE_LENGTH = 67;
 
     @Test
@@ -50,12 +68,13 @@ public class SchemaViewTest
     @Test
     public void schemaMetadataCannotBeChangedThroughCollectionOrArrayAliases()
     {
-        List<Schema.SchemaField> fields = new ArrayList<>(List.of(Schema.SchemaField.basicField("id", CInt.class)));
-        Schema                   schema = new Schema("device", "Message", ByteOrder.BIG_ENDIAN, fields);
+        List<SchemaDefinition.SchemaField> fields = new ArrayList<>(List.of(SchemaDefinition.SchemaField.scalarField("id", SchemaTypeRegister.resolve("int32_t"))));
+        SchemaDefinition                   schema = new SchemaDefinition("device", "Message", ByteOrder.BIG_ENDIAN, fields);
 
         fields.clear();
-        assertEquals(1, schema.fields().size());
-        assertThrows(UnsupportedOperationException.class, () -> schema.fields().clear());
+        List<SchemaDefinition.SchemaField> schemaFields = schema.fields();
+        assertEquals(1, schemaFields.size());
+        assertThrows(UnsupportedOperationException.class, schemaFields::clear);
 
         String[] names = schema.fieldNames();
         names[0] = "changed";
@@ -65,7 +84,7 @@ public class SchemaViewTest
     @Test
     public void documentedUsageAndAllTypedGettersWork()
     {
-        SchemaContext context = SchemaContext.load("schema/device.json");
+        SchemaContext context = SchemaContext.load("schema/device.xml");
         SchemaSerializer serializer = context.serializer("device.Message");
         SchemaView view = serializer.view(messageBuffer(false, 7, 1_234_567_890_123L));
 
@@ -174,12 +193,23 @@ public class SchemaViewTest
     {
         SchemaSerializer serializer = CONTEXT.serializer("device.Message");
         assertThrows(NullPointerException.class, () -> serializer.view(null));
-        assertThrows(TooLessBytesException.class,
-                     () -> serializer.view(Unpooled.wrappedBuffer(new byte[MESSAGE_LENGTH - 1])));
+        ByteBuf shortSource = Unpooled.wrappedBuffer(new byte[MESSAGE_LENGTH - 1]);
+        try {
+            assertThrows(TooLessBytesException.class, () -> serializer.view(shortSource));
+        }
+        finally {
+            shortSource.release();
+        }
 
-        SchemaContext configured = SchemaContext.load("configured/device.json", "configured/geo.yml");
-        assertThrows(SerializeException.class,
-                     () -> configured.serializer("device.Flexible").view(Unpooled.wrappedBuffer(new byte[8])));
+        SchemaContext configured = SchemaContext.load("configured/device.xml", "configured/geo.xml");
+        SchemaSerializer flexibleSerializer = configured.serializer("device.Flexible");
+        ByteBuf flexibleSource = Unpooled.wrappedBuffer(new byte[8]);
+        try {
+            assertThrows(SerializeException.class, () -> flexibleSerializer.view(flexibleSource));
+        }
+        finally {
+            flexibleSource.release();
+        }
 
         SchemaView view = serializer.view(messageBuffer(false, 5, Long.MAX_VALUE));
         assertTypeError(() -> view.getInt("missing"), "device.Message", "missing", "int", "missing");
@@ -265,7 +295,7 @@ public class SchemaViewTest
     }
 
     @Test
-    public void floatingPointGettersRejectBigIntegerFromBasicExtension()
+    public void floatingPointGettersRejectBigIntegerFromCustomScalar()
     {
         ByteBuf source = Unpooled.buffer(8).writeZero(8);
         try {
@@ -279,7 +309,7 @@ public class SchemaViewTest
     }
 
     @Test
-    public void floatingPointGettersRejectBigIntegerSubclassFromBasicExtension()
+    public void floatingPointGettersRejectBigIntegerSubclassFromCustomScalar()
     {
         ByteBuf source = Unpooled.buffer(Long.BYTES).writeLong(1L);
         try {
@@ -297,11 +327,12 @@ public class SchemaViewTest
     @Test
     public void directViewConstructionRejectsVariableLengthFields()
     {
-        SchemaContext configured = SchemaContext.load("configured/device.json", "configured/geo.yml");
+        SchemaContext configured = SchemaContext.load("configured/device.xml", "configured/geo.xml");
+        SchemaSerializer flexibleSerializer = configured.serializer("device.Flexible");
         ByteBuf source = Unpooled.buffer(2);
         try {
             assertThrows(SerializeException.class,
-                         () -> new SchemaView(configured.serializer("device.Flexible"), configured, source, 0, 2));
+                         () -> new SchemaView(flexibleSerializer, configured, source, 0, 2));
         }
         finally {
             source.release();
@@ -368,5 +399,25 @@ public class SchemaViewTest
         assertTrue(error.getMessage(), error.getMessage().contains(field));
         assertTrue(error.getMessage(), error.getMessage().contains(expected));
         assertTrue(error.getMessage(), error.getMessage().contains(actual));
+    }
+
+    private static final class FractionalConversion extends BigInteger
+    {
+        private FractionalConversion()
+        {
+            super("1");
+        }
+
+        @Override
+        public float floatValue()
+        {
+            return 1.5F;
+        }
+
+        @Override
+        public double doubleValue()
+        {
+            return 1.5D;
+        }
     }
 }

@@ -11,8 +11,8 @@ import org.fz.nettyx.beanmodel.valid.FlexibleGenericBasicArrayBean;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 

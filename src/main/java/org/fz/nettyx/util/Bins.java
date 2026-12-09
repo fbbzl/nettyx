@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -199,10 +200,7 @@ public class Bins {
 
     public void set1(int startIndex, int length)
     {
-        checkRange(startIndex, length);
-        for (int i = startIndex, j = startIndex + length; i < j; i++) {
-            this.set1(i);
-        }
+        fillBits(startIndex, length, (byte) 1);
     }
 
     public void set0(int index)
@@ -212,10 +210,14 @@ public class Bins {
 
     public void set0(int startIndex, int length)
     {
+        fillBits(startIndex, length, (byte) 0);
+    }
+
+    private void fillBits(int startIndex, int length, byte bit)
+    {
         checkRange(startIndex, length);
-        for (int i = startIndex; i < startIndex + length; i++) {
-            set0(i);
-        }
+        int end = binaries.length - startIndex;
+        Arrays.fill(binaries, end - length, end, bit);
     }
 
     public void replace(int startIndex, int... bins)

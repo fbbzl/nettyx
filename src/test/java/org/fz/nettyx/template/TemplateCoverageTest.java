@@ -17,6 +17,7 @@ import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.junit.Test;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.net.SocketAddress;
@@ -130,9 +131,11 @@ public class TemplateCoverageTest
             assertThrows(NoSuchMethodException.class,
                          () -> storage.getClass().getMethod("put", Object.class, Object.class));
             assertThrows(NoSuchMethodException.class, () -> storage.getClass().getMethod("clear"));
-            assertThrows(UnsupportedOperationException.class, () -> storage.values().clear());
-            assertThrows(UnsupportedOperationException.class,
-                         () -> storage.entrySet().iterator().next().setValue(channel));
+            Collection<Channel> values = storage.values();
+            assertThrows(UnsupportedOperationException.class, values::clear);
+
+            Map.Entry<String, Channel> entry = storage.entrySet().iterator().next();
+            assertThrows(UnsupportedOperationException.class, () -> entry.setValue(channel));
         }
         finally {
             channel.finishAndReleaseAll();
@@ -145,12 +148,12 @@ public class TemplateCoverageTest
         FailingSingleTemplate single = new FailingSingleTemplate();
         FailingMultiTemplate multi = new FailingMultiTemplate();
         try {
-            assertThrows(IllegalStateException.class,
-                         () -> single.getBootstrap().config().channelFactory().newChannel());
+            var singleFactory = single.getBootstrap().config().channelFactory();
+            assertThrows(IllegalStateException.class, singleFactory::newChannel);
             assertFalse(ObservedSocketChannel.latest.isOpen());
 
-            assertThrows(IllegalStateException.class,
-                         () -> multi.getBootstrapMap().get("one").config().channelFactory().newChannel());
+            var multiFactory = multi.getBootstrapMap().get("one").config().channelFactory();
+            assertThrows(IllegalStateException.class, multiFactory::newChannel);
             assertFalse(ObservedSocketChannel.latest.isOpen());
         }
         finally {
@@ -362,10 +365,11 @@ public class TemplateCoverageTest
         try {
             template.put("one", original);
 
-            assertSame(original, template.getChannelStorage().compute("one", (key, old) -> old));
+            AbstractMultiChannelTemplate.ChannelStorage<String> storage = template.getChannelStorage();
+            assertSame(original, storage.compute("one", (key, old) -> old));
             assertTrue(original.isOpen());
             assertThrows(IllegalStateException.class,
-                         () -> template.getChannelStorage().compute("one", (key, old) -> {
+                         () -> storage.compute("one", (key, old) -> {
                              throw new IllegalStateException("mapping failed");
                          }));
 
@@ -470,8 +474,17 @@ public class TemplateCoverageTest
     private abstract static class ReorderedTemplate<M, C extends Channel> extends Template<C>
     {
         @Override protected EventLoopGroup newEventLoopGroup() { return new DefaultEventLoopGroup(1); }
-        @Override protected ChannelInitializer<C> channelInitializer() {
-            return new ChannelInitializer<>() { @Override protected void initChannel(C channel) {} };
+        @Override
+        protected ChannelInitializer<C> channelInitializer()
+        {
+            return new ChannelInitializer<>()
+            {
+                @Override
+                protected void initChannel(C channel)
+                {
+                    // Resolving the generic channel type does not require a pipeline handler.
+                }
+            };
         }
     }
 
@@ -507,6 +520,7 @@ public class TemplateCoverageTest
                 @Override
                 protected void initChannel(EmbeddedChannel channel)
                 {
+                    // The channel state and promise checks use the default pipeline.
                 }
             };
         }
@@ -528,7 +542,19 @@ public class TemplateCoverageTest
     {
         ProbeMultiTemplate(Map<String, SocketAddress> addresses) { super(addresses); }
         @Override protected EventLoopGroup newEventLoopGroup() { return new DefaultEventLoopGroup(1); }
-        @Override protected ChannelInitializer<EmbeddedChannel> channelInitializer() { return new ChannelInitializer<>() { @Override protected void initChannel(EmbeddedChannel ch) { } }; }
+        @Override
+        protected ChannelInitializer<EmbeddedChannel> channelInitializer()
+        {
+            return new ChannelInitializer<>()
+            {
+                @Override
+                protected void initChannel(EmbeddedChannel channel)
+                {
+                    // The storage and write tests use the default pipeline.
+                }
+            };
+        }
+
         void put(String key, Channel ch) { storeChannel(key, ch); }
         Channel channel(String key) { return getChannel(key); }
         Channel channelFromFuture(ChannelFuture f) { storeChannel(f); return getChannel(channelKey(f)); }
@@ -536,6 +562,7 @@ public class TemplateCoverageTest
         void clearPublic() { clear(); }
         void close(String key) { closeChannelGracefully(key); }
         void close(String key, ChannelPromise p) { closeChannelGracefully(key, p); }
+        @Override
         public ChannelPromise write(String key, Object msg) { return super.write(key, msg); }
         static <T> T keyOf(Channel c) { return channelKey(c); }
         static <T> T keyOf(ChannelHandlerContext c) { return channelKey(c); }
@@ -560,7 +587,19 @@ public class TemplateCoverageTest
             this.concurrentNullReads = concurrentNullReads;
         }
         @Override protected EventLoopGroup newEventLoopGroup() { return new DefaultEventLoopGroup(1); }
-        @Override protected ChannelInitializer<EmbeddedChannel> channelInitializer() { return new ChannelInitializer<>() { @Override protected void initChannel(EmbeddedChannel ch) { } }; }
+        @Override
+        protected ChannelInitializer<EmbeddedChannel> channelInitializer()
+        {
+            return new ChannelInitializer<>()
+            {
+                @Override
+                protected void initChannel(EmbeddedChannel channel)
+                {
+                    // The storage and write tests use the default pipeline.
+                }
+            };
+        }
+
         @Override protected Bootstrap newBootstrap(SocketAddress ignored) { return new Bootstrap(); }
         @Override protected boolean isActive(Channel channel) {
             if (channel == null && concurrentNullReads != null) {
@@ -570,6 +609,7 @@ public class TemplateCoverageTest
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException(interrupted);
                 } catch (BrokenBarrierException | TimeoutException ignored) {
+                    // Continue with the state check if the callers cannot meet at the barrier.
                 }
             }
             return super.isActive(channel);
@@ -579,7 +619,10 @@ public class TemplateCoverageTest
         void closeDirect() { closeChannelDirectly(); }
         void closeGracefully() { closeChannelGracefully(); }
         void closeGracefully(ChannelPromise p) { closeChannelGracefully(p); }
+        @Override
         public ChannelPromise write(Object m) { return super.write(m); }
+
+        @Override
         public ChannelPromise writeAndFlush(Object m) { return super.writeAndFlush(m); }
         void shutdown() { shutdownGracefully(); }
     }
@@ -616,8 +659,17 @@ public class TemplateCoverageTest
         }
 
         @Override protected EventLoopGroup newEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
-        @Override protected ChannelInitializer<ObservedSocketChannel> channelInitializer() {
-            return new ChannelInitializer<>() { @Override protected void initChannel(ObservedSocketChannel channel) { } };
+        @Override
+        protected ChannelInitializer<ObservedSocketChannel> channelInitializer()
+        {
+            return new ChannelInitializer<>()
+            {
+                @Override
+                protected void initChannel(ObservedSocketChannel channel)
+                {
+                    // Channel configuration fails before pipeline initialization.
+                }
+            };
         }
         @Override protected void doChannelConfig(ChannelConfig config) { throw new IllegalStateException("config failed"); }
         private void shutdown() { shutdownGracefully(); }
@@ -638,8 +690,17 @@ public class TemplateCoverageTest
         }
 
         @Override protected EventLoopGroup newEventLoopGroup() { return new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory()); }
-        @Override protected ChannelInitializer<ObservedSocketChannel> channelInitializer() {
-            return new ChannelInitializer<>() { @Override protected void initChannel(ObservedSocketChannel channel) { } };
+        @Override
+        protected ChannelInitializer<ObservedSocketChannel> channelInitializer()
+        {
+            return new ChannelInitializer<>()
+            {
+                @Override
+                protected void initChannel(ObservedSocketChannel channel)
+                {
+                    // Channel configuration fails before pipeline initialization.
+                }
+            };
         }
         @Override protected void doChannelConfig(String key, ChannelConfig config) { throw new IllegalStateException("config failed"); }
         private void shutdown() { shutdownGracefully(); }

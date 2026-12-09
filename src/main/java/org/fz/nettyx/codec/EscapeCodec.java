@@ -11,6 +11,7 @@ import io.netty.handler.codec.MessageToByteEncoder;
 import io.netty.util.ReferenceCountUtil;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
+import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.codec.EscapeCodec.EscapeDecoder;
 import org.fz.nettyx.codec.EscapeCodec.EscapeEncoder;
 import org.fz.nettyx.util.HexKit;
@@ -18,7 +19,6 @@ import org.fz.nettyx.util.HexKit;
 import java.util.*;
 import java.util.Map.Entry;
 
-import static com.google.common.base.Preconditions.checkArgument;
 import static io.netty.buffer.ByteBufUtil.getBytes;
 
 /**
@@ -292,16 +292,16 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
             map.forEach((key, value) -> {
                 byte[] real = inverse ? value : key;
                 byte[] replacement = inverse ? key : value;
-                checkArgument(real != null && real.length != 0 && replacement != null && replacement.length != 0,
-                              "reals or replacements contains invalid buf, please check");
+                Throws.ifTrue(real == null || real.length == 0 || replacement == null || replacement.length == 0,
+                              () -> "reals or replacements contains invalid buf, please check");
                 reals.add(real);
                 replacements.add(replacement);
             });
 
             for (byte[] real : reals) {
                 for (byte[] replacement : replacements) {
-                    if (contains(real, replacement))
-                        throw new IllegalArgumentException("original buffer " + Arrays.toString(real) + " must not contain replacement buffer " + Arrays.toString(replacement));
+                    Throws.ifTrue(contains(real, replacement),
+                                  () -> "original buffer " + Arrays.toString(real) + " must not contain replacement buffer " + Arrays.toString(replacement));
                 }
             }
 
@@ -310,13 +310,13 @@ public class EscapeCodec extends CombinedChannelDuplexHandler<EscapeDecoder, Esc
                 byte[] replacement = replacements.get(i);
                 for (int j = i + 1; j < replacements.size(); j++) {
                     byte[] otherReal = reals.get(j);
-                    if (contains(real, otherReal) || contains(otherReal, real))
-                        throw new IllegalArgumentException("original buffers must not contain one another: " + Arrays.toString(real) + " and " + Arrays.toString(otherReal));
+                    Throws.ifTrue(contains(real, otherReal) || contains(otherReal, real),
+                                  () -> "original buffers must not contain one another: " + Arrays.toString(real) + " and " + Arrays.toString(otherReal));
                     byte[] other = replacements.get(j);
-                    if (equalsContent(replacement, other))
-                        throw new IllegalArgumentException("replacement buffers must be unique: " + Arrays.toString(replacement));
-                    if (isPrefix(replacement, other) || isPrefix(other, replacement))
-                        throw new IllegalArgumentException("replacement buffers must not overlap by prefix: " + Arrays.toString(replacement) + " and " + Arrays.toString(other));
+                    Throws.ifTrue(equalsContent(replacement, other),
+                                  () -> "replacement buffers must be unique: " + Arrays.toString(replacement));
+                    Throws.ifTrue(isPrefix(replacement, other) || isPrefix(other, replacement),
+                                  () -> "replacement buffers must not overlap by prefix: " + Arrays.toString(replacement) + " and " + Arrays.toString(other));
                 }
             }
         }

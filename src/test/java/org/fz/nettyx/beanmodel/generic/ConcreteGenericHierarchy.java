@@ -1,8 +1,8 @@
 package org.fz.nettyx.beanmodel.generic;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 
 /**
  * Binds the reordered hierarchy parameters to {@code CInt} and {@code CChar} for inherited field tests.

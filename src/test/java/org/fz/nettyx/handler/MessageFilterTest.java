@@ -123,6 +123,7 @@ public class MessageFilterTest {
         }), new ChannelInboundHandlerAdapter() {
             @Override
             public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                // Consume the predicate failure so the test can check that no message was forwarded.
             }
         });
         assertFalse(inbound.writeInbound("message"));

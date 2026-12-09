@@ -60,6 +60,7 @@ public class ExceptionConstructorTest
      */
     private static final class Holder
     {
+        @SuppressWarnings("java:S1068") // Read reflectively by typeJudgmentAndLengthExceptionsExposeTheirDetails.
         private int value;
     }
 }

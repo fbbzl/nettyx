@@ -9,6 +9,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.FieldDefaults;
+import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.listener.ActionChannelFutureListener;
 import org.fz.nettyx.util.ChannelState;
 
@@ -53,7 +54,7 @@ public abstract class AbstractMultiChannelTemplate<K, S extends SocketAddress, C
     public ChannelFuture connect(K key)
     {
         Bootstrap bootstrap = getBootstrapMap().get(key);
-        if (bootstrap == null) throw new IllegalArgumentException("can not find config by key [" + key + "]");
+        Throws.ifNull(bootstrap, () -> "can not find config by key [" + key + "]");
         ChannelFuture channelFuture = bootstrap.clone().connect();
         channelFuture.addListener(new ActionChannelFutureListener().whenSuccess((l, cf) -> this.storeChannel(cf)));
         return channelFuture;

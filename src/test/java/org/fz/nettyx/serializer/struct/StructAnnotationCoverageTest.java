@@ -12,7 +12,7 @@ import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructFiel
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -86,10 +86,12 @@ public class StructAnnotationCoverageTest {
         Field trailing = InvalidArrayFields.class.getDeclaredField("trailing");
         Field fixed = ValidArrayFields.class.getDeclaredField("fixed");
 
+        ToArray missingLengthAnnotation = missingLength.getAnnotation(ToArray.class);
+        ToArray nonTrailingAnnotation = nonTrailing.getAnnotation(ToArray.class);
         assertThrows(StructFieldHandlerException.class,
-                     () -> handler.doValid(missingLength.getAnnotation(ToArray.class), missingLength));
+                     () -> handler.doValid(missingLengthAnnotation, missingLength));
         assertThrows(StructFieldHandlerException.class,
-                     () -> handler.doValid(nonTrailing.getAnnotation(ToArray.class), nonTrailing));
+                     () -> handler.doValid(nonTrailingAnnotation, nonTrailing));
         handler.doValid(trailing.getAnnotation(ToArray.class), trailing);
         handler.doValid(fixed.getAnnotation(ToArray.class), fixed);
     }
@@ -128,11 +130,13 @@ public class StructAnnotationCoverageTest {
                      () -> handler.doValid(badCharsetAnnotation, badCharset));
 
         Field wrongType = StringFields.class.getDeclaredField("wrongType");
+        ToCharSequence wrongTypeAnnotation = wrongType.getAnnotation(ToCharSequence.class);
         assertThrows(TypeJudgmentException.class,
-                     () -> handler.doValid(wrongType.getAnnotation(ToCharSequence.class), wrongType));
+                     () -> handler.doValid(wrongTypeAnnotation, wrongType));
         Field negative = StringFields.class.getDeclaredField("negative");
+        ToCharSequence negativeAnnotation = negative.getAnnotation(ToCharSequence.class);
         assertThrows(IllegalArgumentException.class,
-                     () -> handler.doValid(negative.getAnnotation(ToCharSequence.class), negative));
+                     () -> handler.doValid(negativeAnnotation, negative));
         handler.doValid(annotation, valid);
     }
 
@@ -166,11 +170,13 @@ public class StructAnnotationCoverageTest {
         }
 
         Field wrongType = ChunkFields.class.getDeclaredField("wrongType");
+        Chunk wrongTypeAnnotation = wrongType.getAnnotation(Chunk.class);
         assertThrows(TypeJudgmentException.class,
-                     () -> handler.doValid(wrongType.getAnnotation(Chunk.class), wrongType));
+                     () -> handler.doValid(wrongTypeAnnotation, wrongType));
         Field negative = ChunkFields.class.getDeclaredField("negative");
+        Chunk negativeAnnotation = negative.getAnnotation(Chunk.class);
         assertThrows(IllegalArgumentException.class,
-                     () -> handler.doValid(negative.getAnnotation(Chunk.class), negative));
+                     () -> handler.doValid(negativeAnnotation, negative));
         handler.doValid(annotation, valid);
     }
 

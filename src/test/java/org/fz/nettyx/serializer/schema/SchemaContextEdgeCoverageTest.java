@@ -30,7 +30,7 @@ public class SchemaContextEdgeCoverageTest
     @Test
     public void rejectsMissingLocationsAndDuplicateDefinitions()
     {
-        assertThrows(StructDefinitionException.class, () -> SchemaContext.load());
+        assertThrows(StructDefinitionException.class, SchemaContext::load);
         assertThrows(StructDefinitionException.class, () -> SchemaContext.load("missing-schema.xml"));
         assertThrows(StructDefinitionException.class, () -> SchemaContext.load("classpath:missing-schema.xml"));
         assertThrows(StructDefinitionException.class,
@@ -38,19 +38,43 @@ public class SchemaContextEdgeCoverageTest
     }
 
     @Test
-    public void loadsYamlSchemaFromClasspath()
+    public void loadsXmlSchemaFromClasspath()
     {
-        SchemaContext context = SchemaContext.load("classpath:configured/packet.yaml");
-        Schema packet = context.require("packet.Header");
+        SchemaContext context = SchemaContext.load("classpath:configured/packet.xml");
+        SchemaDefinition packet = context.require("packet.Header");
 
         assertEquals(ByteOrder.LITTLE_ENDIAN, packet.byteOrder());
         assertEquals(6, context.fixedSizeOf(packet));
     }
 
     @Test
+    public void rejectsJsonAndYamlLocations()
+    {
+        for (String location : List.of("schema.json", "classpath:schema.yml", "schema.YAML")) {
+            StructDefinitionException error = assertThrows(StructDefinitionException.class,
+                    () -> SchemaContext.load(location));
+            assertTrue(error.getMessage().contains("only XML schema definitions are supported"));
+            assertTrue(error.getMessage().contains(location));
+        }
+    }
+
+    @Test
+    public void loadsXmlFromFileWithOtherExtension() throws IOException
+    {
+        Path temp = Files.createTempFile("schema", ".conf");
+        try {
+            Files.writeString(temp, "<structs namespace='x'><struct name='S'/></structs>", StandardCharsets.UTF_8);
+            assertEquals(0, SchemaContext.load(temp.toString()).require("x.S").fields().size());
+        }
+        finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    @Test
     public void precomputesNestedAndFlexibleSchemaSizesAtLoad()
     {
-        SchemaContext context = SchemaContext.load("configured/device.json", "configured/geo.yml");
+        SchemaContext context = SchemaContext.load("configured/device.xml", "configured/geo.xml");
 
         assertEquals(38, context.fixedSizeOf(context.require("device.Device")));
         assertEquals(8, context.fixedSizeOf(context.require("geo.GpsPoint")));
@@ -61,11 +85,11 @@ public class SchemaContextEdgeCoverageTest
     @Test
     public void computesSizeOfStandaloneSchemaWithRegisteredNestedField()
     {
-        SchemaContext     context = SchemaContext.load("configured/device.json", "configured/geo.yml");
-        Schema.SchemaField point    = Schema.SchemaField.schemaField("point", "geo.GpsPoint");
+        SchemaContext     context = SchemaContext.load("configured/device.xml", "configured/geo.xml");
+        SchemaDefinition.SchemaField point    = SchemaDefinition.SchemaField.schemaField("point", "geo.GpsPoint");
         point.setResolvedSchemaRef("geo.GpsPoint");
-        Schema standalone = new Schema("device", "Device", ByteOrder.LITTLE_ENDIAN,
-                                       List.of(Schema.SchemaField.bytesField("head", 3), point));
+        SchemaDefinition standalone = new SchemaDefinition("device", "Device", ByteOrder.LITTLE_ENDIAN,
+                                       List.of(SchemaDefinition.SchemaField.bytesField("head", 3), point));
 
         assertEquals(11, context.fixedSizeOf(standalone));
         assertEquals(38, context.fixedSizeOf(context.require("device.Device")));
@@ -74,10 +98,10 @@ public class SchemaContextEdgeCoverageTest
     @Test
     public void reportsVariableSizeOfStandaloneFlexibleSchemaArray()
     {
-        SchemaContext context = SchemaContext.load("configured/packet.yaml");
-        Schema.SchemaField rows = Schema.SchemaField.schemaArray("rows", "geo.GpsPoint", null, true);
-        Schema standalone = new Schema("packet", "Batch", ByteOrder.BIG_ENDIAN,
-                                       List.of(Schema.SchemaField.bytesField("head", 3), rows));
+        SchemaContext context = SchemaContext.load("configured/packet.xml");
+        SchemaDefinition.SchemaField rows = SchemaDefinition.SchemaField.schemaArray("rows", "geo.GpsPoint", null, true);
+        SchemaDefinition standalone = new SchemaDefinition("packet", "Batch", ByteOrder.BIG_ENDIAN,
+                                       List.of(SchemaDefinition.SchemaField.bytesField("head", 3), rows));
 
         assertEquals(-1, context.fixedFieldSizeOf(rows));
         assertEquals(-1, context.fixedSizeOf(standalone));
@@ -87,10 +111,10 @@ public class SchemaContextEdgeCoverageTest
     public void rejectsNonTrailingAndRepeatedNestedFlexibleArraysOnLoad()
     {
         for (String fields : List.of(
-                "<field name='child' struct='Child'/><field name='checksum' type='CuChar'/>",
-                "<field name='child' struct='Child'/><field name='other' struct='Child'/>",
-                "<field name='children' struct='Child' array='2'/>",
-                "<field name='children' struct='Child' array='*'/>")) {
+                "<ref name='child' struct='Child'/><uint8_t name='checksum'/>",
+                "<ref name='child' struct='Child'/><ref name='other' struct='Child'/>",
+                "<array name='children' array-length='2'><ref struct='Child'/></array>",
+                "<array name='children' array-length='*'><ref struct='Child'/></array>")) {
             assertThrows(fields, StructDefinitionException.class, () -> loadNestedPacket(fields));
         }
     }
@@ -98,8 +122,8 @@ public class SchemaContextEdgeCoverageTest
     @Test
     public void roundTripsSingleNestedFlexibleTail() throws IOException
     {
-        SchemaContext context = loadNestedPacket("<field name='header' type='CuChar'/>"
-                                                 + "<field name='children' struct='Child' array='1'/>");
+        SchemaContext context = loadNestedPacket("<uint8_t name='header'/>"
+                                                 + "<array name='children' array-length='1'><ref struct='Child'/></array>");
         SchemaSerializer serializer = context.serializer("packet.Batch");
         ByteBuf input = Unpooled.buffer().writeInt(0x11223344);
         ByteBuf output = Unpooled.buffer();
@@ -126,10 +150,10 @@ public class SchemaContextEdgeCoverageTest
             Files.writeString(temp, """
                     <structs namespace="packet">
                         <struct name="Batch">%s</struct>
-                        <struct name="Child"><field name="data" struct="device.Flexible"/></struct>
+                        <struct name="Child"><ref name="data" struct="device.Flexible"/></struct>
                     </structs>
                     """.formatted(fields), StandardCharsets.UTF_8);
-            return SchemaContext.load(temp.toString(), "configured/device.json", "configured/geo.yml");
+            return SchemaContext.load(temp.toString(), "configured/device.xml", "configured/geo.xml");
         }
         finally {
             Files.deleteIfExists(temp);
@@ -139,16 +163,17 @@ public class SchemaContextEdgeCoverageTest
     @Test
     public void rejectsFixedSizeOverflowDuringContextLoad() throws Exception
     {
-        Path temp = Files.createTempFile("overflow-schema", ".json");
+        Path temp = Files.createTempFile("overflow-schema", ".xml");
         try {
             Files.writeString(temp, """
-                    {"namespace":"overflow","structs":[{"name":"Large","fields":[
-                      {"name":"first","type":"byte","length":2147483647},
-                      {"name":"second","type":"byte","length":1}
-                    ]}]}
+                    <structs namespace="overflow"><struct name="Large">
+                        <bytes name="first" length="2147483647"/>
+                        <bytes name="second" length="1"/>
+                    </struct></structs>
                     """, StandardCharsets.UTF_8);
 
-            assertThrows(SerializeException.class, () -> SchemaContext.load(temp.toString()));
+            String location = temp.toString();
+            assertThrows(SerializeException.class, () -> SchemaContext.load(location));
         }
         finally {
             Files.deleteIfExists(temp);
@@ -158,15 +183,16 @@ public class SchemaContextEdgeCoverageTest
     @Test
     public void rejectsFixedArraySizeOverflowDuringContextLoad() throws Exception
     {
-        Path temp = Files.createTempFile("overflow-array-schema", ".json");
+        Path temp = Files.createTempFile("overflow-array-schema", ".xml");
         try {
             Files.writeString(temp, """
-                    {"namespace":"overflow","structs":[{"name":"Large","fields":[
-                      {"name":"values","type":"CInt","array":536870912}
-                    ]}]}
+                    <structs namespace="overflow"><struct name="Large">
+                        <array name="values" array-length="536870912"><int32_t/></array>
+                    </struct></structs>
                     """, StandardCharsets.UTF_8);
 
-            SerializeException overflow = assertThrows(SerializeException.class, () -> SchemaContext.load(temp.toString()));
+            String location = temp.toString();
+            SerializeException overflow = assertThrows(SerializeException.class, () -> SchemaContext.load(location));
             assertTrue(overflow.getMessage().contains("fixed array size exceeds supported integer range: field [values]"));
             assertTrue(overflow.getCause() instanceof ArithmeticException);
         }
@@ -179,11 +205,15 @@ public class SchemaContextEdgeCoverageTest
     public void rejectsUnresolvedReferencesAndMalformedFiles()
             throws Exception
     {
-        Path temp = Files.createTempFile("invalid-schema", ".json");
+        Path temp = Files.createTempFile("invalid-schema", ".xml");
         try {
-            Files.writeString(temp, "{\"namespace\":\"x\",\"structs\":[{\"name\":\"S\",\"fields\":[{\"name\":\"nested\",\"struct\":\"Missing\"}]}]}", StandardCharsets.UTF_8);
-            assertThrows(StructDefinitionException.class,
-                         () -> SchemaContext.load(temp.toString()));
+            Files.writeString(temp, """
+                    <structs namespace="x"><struct name="S">
+                        <ref name="nested" struct="Missing"/>
+                    </struct></structs>
+                    """, StandardCharsets.UTF_8);
+            String location = temp.toString();
+            assertThrows(StructDefinitionException.class, () -> SchemaContext.load(location));
         }
         finally {
             Files.deleteIfExists(temp);

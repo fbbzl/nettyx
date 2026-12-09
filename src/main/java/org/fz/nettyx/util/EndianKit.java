@@ -204,11 +204,12 @@ public enum EndianKit {
          * @return byte array of specified length
          */
         public byte[] fromNumber(Number number, int assignBytesLength) {
+            checkAssignedLength(assignBytesLength);
             byte[] numberBytes       = fromNumber(number);
             int    numberBytesLength = numberBytes.length;
 
             if (numberBytesLength > assignBytesLength) {
-                numberBytes = Arrays.copyOfRange(numberBytes, numberBytesLength - Math.max(0, assignBytesLength), numberBytesLength);
+                numberBytes = Arrays.copyOfRange(numberBytes, numberBytesLength - assignBytesLength, numberBytesLength);
             }
             if (numberBytesLength < assignBytesLength) {
                 numberBytes = Bytes.concat(new byte[assignBytesLength - numberBytesLength], numberBytes);
@@ -415,6 +416,7 @@ public enum EndianKit {
          */
         @Override
         public byte[] fromNumber(Number number, int assignBytesLength) {
+            checkAssignedLength(assignBytesLength);
             byte[] numberBytes = fromNumber(number);
             byte[] assignBytes = new byte[assignBytesLength];
 
@@ -536,7 +538,18 @@ public enum EndianKit {
         throw new UnsupportedOperationException("can not create byte array by number [" + num + "]");
     }
 
+    /**
+     * Encodes a number at the specified width, truncating high bytes or padding them with zeros.
+     *
+     * @throws IllegalArgumentException if the specified width is negative
+     */
     public abstract byte[] fromNumber(Number number, int assignBytesLength);
+
+    private static void checkAssignedLength(int length) {
+        if (length < 0) {
+            throw new IllegalArgumentException("assigned byte length must be non-negative, but was " + length);
+        }
+    }
 
     protected static void checkLength(byte[] bytes, int expectedLength) {
         if (bytes == null || bytes.length < expectedLength) {

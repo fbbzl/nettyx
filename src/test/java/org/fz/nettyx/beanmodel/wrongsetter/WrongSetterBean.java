@@ -1,7 +1,7 @@
 package org.fz.nettyx.beanmodel.wrongsetter;
 
 import org.fz.nettyx.serializer.struct.annotation.Struct;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 
 /**
  * Uses a fluent setter to exercise validation of the setter return type.

@@ -5,15 +5,7 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
 import org.fz.nettyx.exception.TooLessBytesException;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CDouble;
-import org.fz.nettyx.serializer.basic.c.signed.CFloat;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.c.signed.CLong4;
-import org.fz.nettyx.serializer.basic.c.signed.CLong8;
-import org.fz.nettyx.serializer.basic.c.signed.CShort;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuChar;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuShort;
+import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -143,15 +135,15 @@ public class SchemaSerializerTest
     {
         ByteBuf writing = Unpooled.buffer();
 
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CChar.class), -1, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuChar.class), 0xFF, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CShort.class), 0x1234, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuShort.class), 0xABCD, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CInt.class), 0x10203040, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CLong4.class), 0x50607080, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CLong8.class), 0x0102030405060708L, ByteOrder.LITTLE_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CFloat.class), 1.0F, ByteOrder.BIG_ENDIAN, writing);
-        SERIALIZER.writeField(Schema.SchemaField.basicField("v", CDouble.class), 1.0D, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("int8_t")), (byte) -1, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("uint8_t")), (short) 0xFF, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("int16_t")), (short) 0x1234, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("uint16_t")), 0xABCD, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("int32_t")), 0x10203040, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("int32_t")), 0x50607080, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("int64_t")), 0x0102030405060708L, ByteOrder.LITTLE_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("float")), 1.0F, ByteOrder.BIG_ENDIAN, writing);
+        SERIALIZER.writeField(SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("double")), 1.0D, ByteOrder.LITTLE_ENDIAN, writing);
 
         byte[] actual = new byte[writing.readableBytes()];
         writing.readBytes(actual);
@@ -166,10 +158,13 @@ public class SchemaSerializerTest
                 0, 0, 0, 0, 0, 0, (byte) 0xF0, 0x3F
         }, actual);
 
+        SchemaDefinition.SchemaField unsignedByte = SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("uint8_t"));
+        SchemaDefinition.SchemaField unsignedShort = SchemaDefinition.SchemaField.scalarField("v", SchemaTypeRegister.resolve("uint16_t"));
+        writing.clear();
         assertThrows(IllegalArgumentException.class,
-                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuChar.class), 0x100, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
+                     () -> SERIALIZER.writeField(unsignedByte, (short) 0x100, ByteOrder.BIG_ENDIAN, writing));
         assertThrows(IllegalArgumentException.class,
-                     () -> SERIALIZER.writeField(Schema.SchemaField.basicField("v", CuShort.class), 0x1_0000, ByteOrder.BIG_ENDIAN, Unpooled.buffer()));
+                     () -> SERIALIZER.writeField(unsignedShort, 0x1_0000, ByteOrder.BIG_ENDIAN, writing));
     }
 
     @Test
@@ -340,7 +335,7 @@ public class SchemaSerializerTest
     @Test
     public void testUtf16LeCharFieldPreservesTrailingNullPadding()
     {
-        Schema.SchemaField field = Schema.SchemaField.charField("text", 4, StandardCharsets.UTF_16LE);
+        SchemaDefinition.SchemaField field = SchemaDefinition.SchemaField.charField("text", 4, StandardCharsets.UTF_16LE);
         ByteBuf writing = Unpooled.buffer(4);
         try {
             SERIALIZER.writeField(field, "A", ByteOrder.BIG_ENDIAN, writing);
@@ -528,7 +523,7 @@ public class SchemaSerializerTest
                     <?xml version="1.0" encoding="UTF-8"?>
                     <structs namespace="temp">
                         <struct name="T" endian="BE">
-                            <field name="v" type="CInt"/>
+                            <int32_t name="v"/>
                         </struct>
                     </structs>
                     """);
@@ -544,9 +539,9 @@ public class SchemaSerializerTest
     }
 
     @Test
-    public void testJsonAndYamlConfigLoading()
+    public void testXmlConfigWithFlexibleNestedAndEmptySchemas()
     {
-        SchemaContext context = SchemaContext.load("configured/device.json", "configured/geo.yml");
+        SchemaContext context = SchemaContext.load("configured/device.xml", "configured/geo.xml");
 
         ByteBuf flexibleBuffer = Unpooled.buffer();
         flexibleBuffer.writeByte(0x7F);
@@ -567,36 +562,6 @@ public class SchemaSerializerTest
         assertEquals(Map.of("longitude", 100, "latitude", 200),
                      SchemaSerializer.toMap(context, "geo.GpsPoint", gpsBuffer));
         assertEquals(Map.of(), SchemaSerializer.toMap(context, "device.Empty", Unpooled.EMPTY_BUFFER));
-    }
-
-    @Test
-    public void testUnknownJsonSchemaFieldRejected()
-    {
-        assertThrows(StructDefinitionException.class, () -> SchemaContext.load("configured/invalid-property.json"));
-    }
-
-    @Test
-    public void testDuplicateJsonSchemaFieldRejected()
-    {
-        assertThrows(StructDefinitionException.class, () -> SchemaContext.load("configured/duplicate-property.json"));
-    }
-
-    @Test
-    public void testDuplicateYamlSchemaFieldRejected()
-    {
-        assertThrows(StructDefinitionException.class, () -> SchemaContext.load("configured/duplicate-property.yml"));
-    }
-
-    @Test
-    public void testTrailingJsonRootRejected()
-    {
-        assertThrows(StructDefinitionException.class, () -> SchemaContext.load("configured/trailing-root.json"));
-    }
-
-    @Test
-    public void testTrailingYamlDocumentRejected()
-    {
-        assertThrows(StructDefinitionException.class, () -> SchemaContext.load("configured/trailing-document.yml"));
     }
 
     @Test

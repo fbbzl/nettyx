@@ -10,13 +10,13 @@ import org.fz.nettyx.codec.model.GirlFriend;
 import org.fz.nettyx.codec.model.NestedGeneric;
 import org.fz.nettyx.codec.model.You;
 import org.fz.nettyx.exception.SerializeException;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 import org.fz.nettyx.serializer.struct.*;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
-import org.fz.nettyx.serializer.basic.c.signed.CChar;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CChar;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -200,7 +200,10 @@ public class StructAccessorStrategyTest {
 
         @Override public int size() { return 1; }
         @Override public boolean hasSigned() { return true; }
-        @Override public void write(ByteBuf writingBuf, ByteOrder byteOrder) { }
+        @Override
+        public void write(ByteBuf writingBuf, ByteOrder byteOrder) {
+            // The no-progress test only exercises the read path.
+        }
         @Override protected Integer read(ByteBuf readingBuf, ByteOrder byteOrder) { return 0; }
     }
 

@@ -368,7 +368,7 @@ public class RemoteDetectorTest {
     }
 
     @Test
-    public void channelConfigurationFailureKeepsOriginalCause() throws Exception {
+    public void channelConfigurationFailureKeepsOriginalCause() {
         IllegalStateException failure = new IllegalStateException("simulated channel configuration failure");
         TestDetector detector = new TestDetector((InetSocketAddress) serverChannel.localAddress()) {
             @Override
@@ -414,6 +414,7 @@ public class RemoteDetectorTest {
 
         @Override
         public void initDetectChannel(NioSocketChannel channel) {
+            // Tests that need custom handlers override this hook.
         }
 
         @Override

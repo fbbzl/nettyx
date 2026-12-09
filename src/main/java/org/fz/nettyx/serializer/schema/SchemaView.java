@@ -9,7 +9,6 @@ import org.fz.nettyx.exception.SerializeException;
 import org.objectweb.asm.Type;
 
 import java.math.BigInteger;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -25,12 +24,10 @@ import java.util.Map;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public final class SchemaView
 {
-
-    SchemaSerializer     serializer;
-    Schema               schema;
-    ByteBuf              source;
-    Map<String, Integer> fieldIndexes;
-    int[]                fieldOffsets;
+    SchemaSerializer serializer;
+    SchemaDefinition schema;
+    ByteBuf          source;
+    int[]            fieldOffsets;
     @Getter
     @Accessors(fluent = true)
     int byteLength;
@@ -41,12 +38,10 @@ public final class SchemaView
         this.schema       = serializer.getSchema();
         this.source       = source;
         this.byteLength   = byteLength;
-        List<Schema.SchemaField> fields = schema.fields();
-        this.fieldIndexes = HashMap.newHashMap(fields.size());
+        List<SchemaDefinition.SchemaField> fields = schema.fields();
         this.fieldOffsets = new int[fields.size()];
         int offset = startIndex;
         for (int i = 0; i < fields.size(); i++) {
-            this.fieldIndexes.put(fields.get(i).name(), i);
             this.fieldOffsets[i] = offset;
             int fieldSize = context.fixedFieldSizeOf(fields.get(i));
             if (fieldSize < 0)
@@ -58,7 +53,7 @@ public final class SchemaView
     public byte getByte(String fieldName)
     {
         String expectedType = Type.BYTE_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Byte number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -67,7 +62,7 @@ public final class SchemaView
     public short getShort(String fieldName)
     {
         String expectedType = Type.SHORT_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Short number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -76,7 +71,7 @@ public final class SchemaView
     public int getInt(String fieldName)
     {
         String expectedType = Type.INT_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Integer number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -85,7 +80,7 @@ public final class SchemaView
     public long getLong(String fieldName)
     {
         String expectedType = Type.LONG_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Long number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -94,7 +89,7 @@ public final class SchemaView
     public BigInteger getBigInteger(String fieldName)
     {
         String expectedType = BigInteger.class.getTypeName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof BigInteger number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -103,7 +98,7 @@ public final class SchemaView
     public float getFloat(String fieldName)
     {
         String expectedType = Type.FLOAT_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Float number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -112,7 +107,7 @@ public final class SchemaView
     public double getDouble(String fieldName)
     {
         String expectedType = Type.DOUBLE_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Double number) return number;
         throw typeError(fieldName, expectedType, value);
@@ -121,7 +116,7 @@ public final class SchemaView
     public boolean getBoolean(String fieldName)
     {
         String expectedType = Type.BOOLEAN_TYPE.getClassName();
-        int fieldIndex = requireKind(fieldName, expectedType, Schema.SchemaField.Kind.BASIC);
+        int fieldIndex = requireKind(fieldName, expectedType, SchemaDefinition.SchemaField.Kind.SCALAR);
         Object value = readValue(fieldIndex);
         if (value instanceof Boolean bool) return bool;
         throw typeError(fieldName, expectedType, value);
@@ -129,27 +124,27 @@ public final class SchemaView
 
     public String getString(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "String", Schema.SchemaField.Kind.CHAR);
+        int fieldIndex = requireKind(fieldName, "String", SchemaDefinition.SchemaField.Kind.CHAR);
         return (String) readValue(fieldIndex);
     }
 
     public byte[] getBytes(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "byte[]", Schema.SchemaField.Kind.BYTES);
+        int fieldIndex = requireKind(fieldName, "byte[]", SchemaDefinition.SchemaField.Kind.BYTES);
         return (byte[]) readValue(fieldIndex);
     }
 
     @SuppressWarnings("unchecked")
     public List<Object> getList(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "List", Schema.SchemaField.Kind.ARRAY);
+        int fieldIndex = requireKind(fieldName, "List", SchemaDefinition.SchemaField.Kind.ARRAY);
         return (List<Object>) readValue(fieldIndex);
     }
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> getMap(String fieldName)
     {
-        int fieldIndex = requireKind(fieldName, "Map<String, Object>", Schema.SchemaField.Kind.SCHEMA);
+        int fieldIndex = requireKind(fieldName, "Map<String, Object>", SchemaDefinition.SchemaField.Kind.SCHEMA);
         return (Map<String, Object>) readValue(fieldIndex);
     }
 
@@ -160,13 +155,13 @@ public final class SchemaView
         return serializer.readField(schema.fields().get(fieldIndex), schema.byteOrder(), reading);
     }
 
-    private int requireKind(String fieldName, String expectedType, Schema.SchemaField.Kind expectedKind)
+    private int requireKind(String fieldName, String expectedType, SchemaDefinition.SchemaField.Kind expectedKind)
     {
         if (fieldName == null) throw typeError(null, expectedType, MissingField.INSTANCE);
 
-        Integer fieldIndex = fieldIndexes.get(fieldName);
+        Integer fieldIndex = schema.fieldIndex(fieldName);
         if (fieldIndex != null) {
-            Schema.SchemaField field = schema.fields().get(fieldIndex);
+            SchemaDefinition.SchemaField field = schema.fields().get(fieldIndex);
             if (field.kind() == expectedKind) return fieldIndex;
 
             Object value = readValue(fieldIndex);

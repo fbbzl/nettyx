@@ -8,13 +8,21 @@ import org.fz.nettyx.codec.model.Wife;
 import org.fz.nettyx.codec.model.Son;
 import org.fz.nettyx.codec.model.Bill;
 import org.fz.nettyx.codec.model.GirlFriend;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
-import org.fz.nettyx.serializer.basic.c.signed.CLong4;
-import org.fz.nettyx.serializer.basic.c.unsigned.CuLong8;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuLong8;
 import org.fz.nettyx.serializer.struct.annotation.ToArray.ToArrayHandler;
 import org.junit.Test;
 
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Type;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
@@ -44,6 +52,34 @@ public class GenericTypeResolutionCacheTest {
         assertNotSame(first, second);
         assertEquals(new TypeToken<GenericPair<String, CInt>>() {}.getType(), first);
         assertEquals(new TypeToken<GenericPair<CInt, String>>() {}.getType(), second);
+    }
+
+    @Test
+    public void concurrentMissesReturnTheSameResolvedType() throws Exception {
+        Type root = new TypeToken<GenericBox<GenericPair<String, CInt>>>() {}.getType();
+        Type componentType = GenericBox.class.getTypeParameters()[0];
+        CyclicBarrier bothResolving = new CyclicBarrier(2);
+        // Guava reads the component only after each worker has missed the cache.
+        GenericArrayType arrayType = () -> {
+            try {
+                bothResolving.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for concurrent type resolution", e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new AssertionError("Both workers must reach type resolution", e);
+            }
+            return componentType;
+        };
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<Type> first = executor.submit(() -> StructContext.resolveType(root, arrayType));
+            Future<Type> second = executor.submit(() -> StructContext.resolveType(root, arrayType));
+
+            Type resolved = first.get(10, TimeUnit.SECONDS);
+            assertEquals(new TypeToken<GenericPair<String, CInt>[]>() {}.getType(), resolved);
+            assertSame(resolved, second.get(10, TimeUnit.SECONDS));
+        }
     }
 
     @Test

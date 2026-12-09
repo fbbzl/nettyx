@@ -8,7 +8,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.FieldDefaults;
-import org.fz.nettyx.serializer.schema.Schema;
+import org.fz.nettyx.serializer.schema.SchemaDefinition;
 import org.fz.nettyx.serializer.schema.SchemaContext;
 import org.fz.nettyx.serializer.schema.SchemaSerializer;
 
@@ -31,7 +31,7 @@ public class SchemaCodec extends ByteToMessageCodec<Map<String, Object>>
     private static final boolean DEFAULT_SKIP_LEFT_BYTES = true;
 
     @Getter
-    Schema           schema;
+    SchemaDefinition           schema;
     SchemaSerializer serializer;
     @Getter
     boolean          skipLeftBytes;

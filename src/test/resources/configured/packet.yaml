@@ -1,9 +1,0 @@
-namespace: packet
-structs:
-  - name: Header
-    endian: LE
-    fields:
-      - name: id
-        type: CInt
-      - name: flags
-        type: CuShort

@@ -12,12 +12,13 @@ import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /**
  * Resolves generic field types and validates Struct layouts before registration.
@@ -28,9 +29,11 @@ import java.util.concurrent.TimeUnit;
  */
 final class StructTypeResolver
 {
-    private static final Cache<ResolutionKey, Type> TYPE_RESOLUTION_CACHE = CacheBuilder.newBuilder()
-                                                                                        .maximumSize(4096).expireAfterAccess(10, TimeUnit.MINUTES)
-                                                                                        .build();
+    private static final Cache<ResolutionKey, Type> TYPE_RESOLUTION_CACHE =
+            CacheBuilder.newBuilder()
+                        .maximumSize(4096)
+                        .expireAfterAccess(Duration.ofMinutes(10))
+                        .build();
 
     private StructTypeResolver() {}
 
@@ -65,31 +68,31 @@ final class StructTypeResolver
         definitions.keySet().stream()
                    .sorted(Comparator.comparing(Class::getName))
                    .forEach(type -> validateLayout(type, type, new LayoutUse(type, null, 0),
-                                                   definitions, variableLayouts, fieldPath));
+                                                   definitions::get, variableLayouts, fieldPath));
     }
 
     static void validateRoot(ParameterizedType root)
     {
         validateLayout(root, (Class<?>) root.getRawType(), new LayoutUse(root, null, 0),
-                       StructContext.STRUCT_DEFINITION_CACHE, new HashMap<>(), new ArrayList<>());
+                       StructContext::getClassDefinition, new HashMap<>(), new ArrayList<>());
     }
 
     private static boolean validateLayout(
             Type type,
             Class<?> rawType,
             LayoutUse use,
-            Map<Class<?>, StructDefinition> definitions,
+            Function<Class<?>, StructDefinition> definitionLookup,
             Map<Type, Boolean> variableLayouts,
             List<String> fieldPath)
     {
         Boolean cached = variableLayouts.get(type);
         if (cached != null) return cached;
 
-        StructDefinition.StructField[] fields = definitions.get(rawType).fields();
+        StructDefinition.StructField[] fields = definitionLookup.apply(rawType).fields();
         boolean variable = false;
         for (int i = 0; i < fields.length; i++) {
             StructDefinition.StructField field = fields[i];
-            if (!hasVariableLength(type, rawType, use, field, definitions, variableLayouts, fieldPath)) continue;
+            if (!hasVariableLength(type, rawType, use, field, definitionLookup, variableLayouts, fieldPath)) continue;
             if (i + 1 < fields.length)
                 throw new StructDefinitionException("variable-length field must be the last field: ["
                                                     + fieldEdge(rawType, field) + "]");
@@ -104,7 +107,7 @@ final class StructTypeResolver
             Class<?> rawType,
             LayoutUse use,
             StructDefinition.StructField field,
-            Map<Class<?>, StructDefinition> definitions,
+            Function<Class<?>, StructDefinition> definitionLookup,
             Map<Type, Boolean> variableLayouts,
             List<String> fieldPath)
     {
@@ -120,13 +123,13 @@ final class StructTypeResolver
         Type dependencyType = resolveDependency(type, fieldType, array);
         Class<?> dependency = rawClass(dependencyType);
         boolean variableElement = false;
-        if (dependency != null && definitions.containsKey(dependency)) {
+        if (dependency != null && definitionLookup.apply(dependency) != null) {
             Type declared = type == rawType ? dependencyType : resolveDependency(rawType, fieldType, array);
             LayoutUse dependencyUse = dependencyUse(declared, use, fieldPath.size() + 1);
             checkDependency(dependency, dependencyUse.owner(), fieldPath, edge);
             fieldPath.add(edge);
             variableElement = validateLayout(dependencyType, dependency, dependencyUse,
-                                             definitions, variableLayouts, fieldPath);
+                                             definitionLookup, variableLayouts, fieldPath);
             fieldPath.removeLast();
         }
 

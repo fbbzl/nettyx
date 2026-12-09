@@ -3,7 +3,7 @@ package org.fz.nettyx.serializer.struct;
 import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
-import org.fz.nettyx.serializer.basic.Basic;
+import org.fz.nettyx.serializer.struct.basic.Basic;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
@@ -49,7 +49,7 @@ public interface StructFieldHandler<A extends Annotation> {
         if (serializer.isBasic(fieldType))  return serializer.readBasic((Class<? extends Basic<?>>) fieldType, field.byteOrder(), reading);
         if (serializer.isStruct(fieldType)) return serializer.readStruct(fieldType, reading);
 
-        throw new TypeJudgmentException(field);
+        throw new TypeJudgmentException(field.wrapped());
     }
 
     default void doWrite(
@@ -72,7 +72,7 @@ public interface StructFieldHandler<A extends Annotation> {
             else                  serializer.writeStruct(fieldType, StructSerializer.newStruct(fieldType), writing);
             return;
         }
-        throw new TypeJudgmentException(field);
+        throw new TypeJudgmentException(field.wrapped());
     }
 
 }

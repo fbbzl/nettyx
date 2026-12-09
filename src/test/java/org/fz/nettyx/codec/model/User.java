@@ -6,9 +6,9 @@ import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.annotation.ToCharSequence;
-import org.fz.nettyx.serializer.basic.c.signed.CLong4;
-import org.fz.nettyx.serializer.basic.c.stdint.unsigned.CuInt8T;
-import org.fz.nettyx.serializer.basic.cpp.unsigned.CppuShort;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CLong4;
+import org.fz.nettyx.serializer.struct.basic.c.stdint.unsigned.CuInt8T;
+import org.fz.nettyx.serializer.struct.basic.cpp.unsigned.CppuShort;
 
 /**
  * Combines generic fields, nested structs, fixed arrays, and an excluded transient field for codec tests.

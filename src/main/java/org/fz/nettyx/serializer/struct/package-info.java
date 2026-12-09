@@ -9,7 +9,7 @@
  *
  * <p>{@link StructSerializer} reads and writes objects using those layouts. {@link StructAccessorFactory} generates
  * and caches implementations of {@link StructAccessor} to construct objects and access their fields.
- * {@link StructFieldAccessor} provides runtime field access, and {@link StructFieldHandler} supplies custom
+ * {@link StructAccessor.FieldAccessor} provides runtime field access, and {@link StructFieldHandler} supplies custom
  * encoding for annotated fields.
  *
  * <p>The type resolver uses {@code ResolutionKey} to cache resolved types and {@code LayoutUse} to track

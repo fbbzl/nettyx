@@ -3,7 +3,7 @@ package org.fz.nettyx.serializer.struct;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
-import org.fz.nettyx.serializer.basic.c.signed.CInt;
+import org.fz.nettyx.serializer.struct.basic.c.signed.CInt;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 import org.fz.nettyx.serializer.struct.annotation.Ignore;
 import org.fz.nettyx.serializer.struct.annotation.Struct;
@@ -89,15 +89,20 @@ public class StructMetadataMigrationTest
     @Test
     public void filtersUnsupportedModelTypesAndRecognizesPublicBeanFields() throws Exception
     {
-        assertFalse(StructReflection.isConcreteClass(Thread.State.class));
-        assertFalse(StructReflection.isConcreteClass(CInt[].class));
-        assertFalse(StructReflection.isConcreteClass(int.class));
-        assertFalse(StructReflection.isConcreteClass(((Runnable) () -> { }).getClass()));
-        assertFalse(StructReflection.isBean(StaticFields.class));
-        assertTrue(StructReflection.isBean(PublicField.class));
-
+        assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, Thread.State.class));
+        assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, CInt[].class));
+        assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, int.class));
+        assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, ((Runnable) () -> { }).getClass()));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, javax.swing.JButton.class));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, Class.forName("jdk.internal.misc.Unsafe")));
+
+        var staticFieldFailure = assertThrows(SerializeException.class,
+                                               () -> StructScannerTestSupport.invoke("createStructDefinition", Class.class, StaticFields.class));
+        assertTrue(staticFieldFailure.getMessage().contains("struct class must be a JavaBean"));
+
+        var publicFieldFailure = assertThrows(SerializeException.class,
+                                               () -> StructScannerTestSupport.invoke("createStructDefinition", Class.class, PublicField.class));
+        assertTrue(publicFieldFailure.getMessage().contains("struct field must be a readable and writable bean property"));
     }
 
     @Test
@@ -115,6 +120,9 @@ public class StructMetadataMigrationTest
     public static class StaticFields
     {
         public static CInt unused;
+        // The scanner checks for a JavaBean only when it finds an instance field.
+        @SuppressWarnings("java:S1068")
+        private CInt value;
     }
 
     public static class PublicField
@@ -151,6 +159,8 @@ public class StructMetadataMigrationTest
 
     public static class ShadowingBean extends Parent
     {
+        // Field discovery must keep this declaration and Parent.parent.
+        @SuppressWarnings("java:S1068")
         private CInt parent;
     }
 
@@ -172,6 +182,8 @@ public class StructMetadataMigrationTest
 
     public static class DefaultBean implements Measurement
     {
+        // Property lookup starts from this field when resolving the interface getter.
+        @SuppressWarnings("java:S1068")
         private CInt measurement;
 
         public void SETMEASUREMENT(CInt measurement) { this.measurement = measurement; }
