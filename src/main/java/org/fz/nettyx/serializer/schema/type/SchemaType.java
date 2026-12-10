@@ -14,7 +14,7 @@ import java.nio.ByteOrder;
  * @version 1.0
  * @since 2026-12-08
  */
-public interface SchemaScalarType
+public interface SchemaType
 {
     /** Returns the same positive byte width for every value throughout the lifetime of this instance. */
     int width();

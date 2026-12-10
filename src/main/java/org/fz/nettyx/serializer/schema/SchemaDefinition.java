@@ -7,7 +7,7 @@ import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import org.fz.nettyx.exception.StructDefinitionException;
-import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
@@ -128,9 +128,9 @@ public class SchemaDefinition
         private record ArrayOptions(ElementKind elementKind, boolean flexible) {}
 
         Kind             kind;
-        String           name;
-        SchemaScalarType scalarType;
-        Integer          length;
+        String     name;
+        SchemaType scalarType;
+        Integer    length;
         boolean          flexible;
         String           schemaRef;
         ElementKind      elementKind;
@@ -146,7 +146,7 @@ public class SchemaDefinition
         private SchemaField(
                 Kind kind,
                 String name,
-                SchemaScalarType scalarType,
+                SchemaType scalarType,
                 Integer length,
                 String schemaRef,
                 Charset charset,
@@ -162,7 +162,7 @@ public class SchemaDefinition
             this.charset     = charset;
         }
 
-        public static SchemaField scalarField(String name, SchemaScalarType scalarType)
+        public static SchemaField scalarField(String name, SchemaType scalarType)
         {
             return new SchemaField(SchemaField.Kind.SCALAR, name, Objects.requireNonNull(scalarType, "scalarType"), null, null, null, null);
         }
@@ -182,7 +182,7 @@ public class SchemaDefinition
             return new SchemaField(SchemaField.Kind.SCHEMA, name, null, null, schemaRef, null, null);
         }
 
-        public static SchemaField scalarArray(String name, SchemaScalarType scalarType, Integer length, boolean flexible)
+        public static SchemaField scalarArray(String name, SchemaType scalarType, Integer length, boolean flexible)
         {
             return new SchemaField(ARRAY, name, Objects.requireNonNull(scalarType, "scalarType"), length, null, null, new ArrayOptions(SCALAR, flexible));
         }

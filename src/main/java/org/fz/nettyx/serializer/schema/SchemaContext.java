@@ -6,21 +6,20 @@ import org.fz.nettyx.exception.TypeJudgmentException;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.serializer.schema.parser.XmlSchemaParser;
-import org.fz.nettyx.serializer.schema.type.BasicSchemaScalarType;
-import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
+import org.fz.nettyx.serializer.schema.type.BasicSchemaType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToIntFunction;
@@ -43,13 +42,15 @@ public class SchemaContext
 
     private SchemaContext(Map<String, SchemaDefinition> schemas)
     {
-        this.schemaCache = schemas;
+        this.schemaCache = Map.copyOf(schemas);
         this.fixedSchemaSizes = calculateFixedSizes();
     }
 
     /**
-     * Loads XML schema definitions from classpath resources or file paths.
+     * Loads XML type and structure definitions from classpath resources or file paths.
      * Use {@code classpath:} to skip the file lookup. JSON and YAML locations are unsupported.
+     * All {@code <types>} documents are processed before any {@code <structs>} documents,
+     * regardless of location order. Type definitions belong to this context alone.
      */
     public static SchemaContext load(String... locations)
     {
@@ -57,16 +58,12 @@ public class SchemaContext
             throw new StructDefinitionException("at least one struct config location is required");
 
         XmlSchemaParser parser = new XmlSchemaParser();
-        Map<String, SchemaDefinition> schemas = new LinkedHashMap<>();
+        var documents = new ArrayList<XmlSchemaParser.DocumentSource>(locations.length);
         for (String location : locations) {
             if (hasUnsupportedExtension(location))
                 throw new StructDefinitionException("only XML schema definitions are supported, location: [" + location + "]");
             try (InputStream input = openStream(location)) {
-                Map<String, SchemaDefinition> parsed = parser.parse(location, input);
-                for (Map.Entry<String, SchemaDefinition> entry : parsed.entrySet()) {
-                    if (schemas.put(entry.getKey(), entry.getValue()) != null)
-                        throw new StructDefinitionException("duplicated struct [" + entry.getKey() + "], location: [" + location + "]");
-                }
+                documents.add(parser.read(location, input));
             }
             catch (StructDefinitionException definitionError) {
                 throw definitionError;
@@ -76,6 +73,7 @@ public class SchemaContext
             }
         }
 
+        Map<String, SchemaDefinition> schemas = parser.parseAll(documents);
         resolveReferences(schemas);
         checkCycles(schemas);
 
@@ -278,78 +276,41 @@ public class SchemaContext
      */
     public static final class SchemaTypeRegister
     {
-        private static final Set<String> RESERVED_NAMES = Set.of("string", "bytes", "array", "ref", "field");
-
-        private static final Map<String, SchemaScalarType> TYPES = new ConcurrentHashMap<>(Map.ofEntries(
-                Map.entry("int8_t", BasicSchemaScalarType.INT8),
-                Map.entry("uint8_t", BasicSchemaScalarType.UINT8),
-                Map.entry("char8_t", BasicSchemaScalarType.UINT8),
-                Map.entry("int16_t", BasicSchemaScalarType.INT16),
-                Map.entry("uint16_t", BasicSchemaScalarType.UINT16),
-                Map.entry("int32_t", BasicSchemaScalarType.INT32),
-                Map.entry("uint32_t", BasicSchemaScalarType.UINT32),
-                Map.entry("char32_t", BasicSchemaScalarType.UINT32),
-                Map.entry("int64_t", BasicSchemaScalarType.INT64),
-                Map.entry("uint64_t", BasicSchemaScalarType.UINT64),
-                Map.entry("float", BasicSchemaScalarType.FLOAT),
-                Map.entry("double", BasicSchemaScalarType.DOUBLE),
-                Map.entry("bool", BasicSchemaScalarType.BOOL),
-                Map.entry("char16_t", BasicSchemaScalarType.CHAR16)));
+        private static final Map<String, SchemaType> TYPES = Map.ofEntries(
+                Map.entry("int8_t", BasicSchemaType.INT8),
+                Map.entry("uint8_t", BasicSchemaType.UINT8),
+                Map.entry("char8_t", BasicSchemaType.UINT8),
+                Map.entry("int16_t", BasicSchemaType.INT16),
+                Map.entry("uint16_t", BasicSchemaType.UINT16),
+                Map.entry("int32_t", BasicSchemaType.INT32),
+                Map.entry("uint32_t", BasicSchemaType.UINT32),
+                Map.entry("char32_t", BasicSchemaType.UINT32),
+                Map.entry("int64_t", BasicSchemaType.INT64),
+                Map.entry("uint64_t", BasicSchemaType.UINT64),
+                Map.entry("float", BasicSchemaType.FLOAT),
+                Map.entry("double", BasicSchemaType.DOUBLE),
+                Map.entry("bool", BasicSchemaType.BOOL),
+                Map.entry("char16_t", BasicSchemaType.CHAR16));
 
         private SchemaTypeRegister()
         {
         }
 
         /**
-         * Resolves a case-sensitive name, such as {@code int64_t}, declared in a schema.
+         * Resolves a case-sensitive built-in name, such as {@code int64_t}.
+         * XML-defined types are resolved within the context that loads them.
          */
-        public static SchemaScalarType resolve(String name)
+        public static SchemaType resolve(String name)
         {
-            SchemaScalarType type = TYPES.get(name);
+            SchemaType type = TYPES.get(name);
             if (type == null) throw new TypeJudgmentException("unknown scalar type [" + name + "] in struct config");
             return type;
         }
 
-        /**
-         * Registers a new type name for programmatic schemas or configuration loaded after this call.
-         * The functions must follow the shared-use contract of {@link SchemaScalarType} for the supplied width.
-         * The name must be new and cannot be {@code string}, {@code bytes}, {@code array}, {@code ref}, or {@code field}.
-         */
-        public static SchemaScalarType register(String name, int width, SchemaScalarType.Reader reader,
-                                                SchemaScalarType.Writer writer)
+        /** Returns the read-only built-in type table used to initialize each XML context. */
+        public static Map<String, SchemaType> builtInTypes()
         {
-            validateName(name);
-            if (width <= 0) throw new IllegalArgumentException("scalar width must be positive");
-
-            SchemaScalarType type = BasicSchemaScalarType.withCheckedReader(
-                    width, Objects.requireNonNull(reader, "reader"), Objects.requireNonNull(writer, "writer"));
-            return add(name, type);
-        }
-
-        /**
-         * Registers an implementation under a new, unreserved name.
-         * The instance is shared and must obey the {@link SchemaScalarType} contract.
-         */
-        public static SchemaScalarType register(String name, SchemaScalarType type)
-        {
-            validateName(name);
-            if (Objects.requireNonNull(type, "type").width() <= 0)
-                throw new IllegalArgumentException("scalar width must be positive");
-            return add(name, type);
-        }
-
-        private static SchemaScalarType add(String name, SchemaScalarType type)
-        {
-            if (TYPES.putIfAbsent(name, type) != null)
-                throw new IllegalArgumentException("scalar type [" + name + "] is already registered");
-            return type;
-        }
-
-        private static void validateName(String name)
-        {
-            Objects.requireNonNull(name, "name");
-            if (name.isBlank() || !name.equals(name.strip()) || RESERVED_NAMES.contains(name))
-                throw new IllegalArgumentException("invalid scalar type name [" + name + "]");
+            return TYPES;
         }
     }
 }

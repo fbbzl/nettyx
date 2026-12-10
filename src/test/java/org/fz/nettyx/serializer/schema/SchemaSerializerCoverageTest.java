@@ -5,7 +5,7 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
-import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 import org.junit.Test;
 
 import java.nio.ByteOrder;
@@ -290,7 +290,7 @@ public class SchemaSerializerCoverageTest
         assertUnderflow(SchemaTypeRegister.resolve("float"));
         assertUnderflow(SchemaTypeRegister.resolve("double"));
 
-        SchemaScalarType flag = SchemaTypeRegister.resolve("bool");
+        SchemaType flag = SchemaTypeRegister.resolve("bool");
         assertEquals(1, flag.width());
         ByteBuf input = Unpooled.wrappedBuffer(new byte[]{1});
         try {
@@ -314,7 +314,7 @@ public class SchemaSerializerCoverageTest
         assertEquals((short) 258, writing.readShortLE());
     }
 
-    private static void assertUnderflow(SchemaScalarType reader)
+    private static void assertUnderflow(SchemaType reader)
     {
         assertThrows(TooLessBytesException.class, () -> reader.read(Unpooled.EMPTY_BUFFER, ByteOrder.BIG_ENDIAN));
     }

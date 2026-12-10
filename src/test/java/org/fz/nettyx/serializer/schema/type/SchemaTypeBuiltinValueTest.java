@@ -29,7 +29,7 @@ import static org.junit.Assert.assertThrows;
  * @version 1.0
  * @since 2026-11-19
  */
-public class SchemaScalarTypeBuiltinValueTest
+public class SchemaTypeBuiltinValueTest
 {
 
     private static final List<BuiltIn> BUILTIN_TYPES = List.of(
@@ -70,8 +70,8 @@ public class SchemaScalarTypeBuiltinValueTest
     public void directHandlersMatchEachBuiltInBasicWireImplementation() throws Exception
     {
         for (BuiltIn builtIn : BUILTIN_TYPES) {
-            String name = builtIn.name();
-            SchemaScalarType scalar = SchemaTypeRegister.resolve(name);
+            String         name             = builtIn.name();
+            SchemaType     scalar           = SchemaTypeRegister.resolve(name);
             Constructor<?> valueConstructor = findValueConstructor(legacyType(builtIn.basicClass()));
             Object sample = sampleValue(valueConstructor.getParameterTypes()[0]);
             Basic<?> wrapped = (Basic<?>) valueConstructor.newInstance(sample);
@@ -109,9 +109,9 @@ public class SchemaScalarTypeBuiltinValueTest
     public void readersKeepShortInputErrorsForEveryBuiltInType()
     {
         for (BuiltIn builtIn : BUILTIN_TYPES) {
-            String name = builtIn.name();
-            SchemaScalarType scalar = SchemaTypeRegister.resolve(name);
-            int size = scalar.width();
+            String     name   = builtIn.name();
+            SchemaType scalar = SchemaTypeRegister.resolve(name);
+            int        size   = scalar.width();
             for (ByteOrder byteOrder : List.of(ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN)) {
                 ByteBuf input = Unpooled.buffer(size - 1);
                 try {
@@ -156,7 +156,7 @@ public class SchemaScalarTypeBuiltinValueTest
             backing.writeInt(42);
             ByteBuf view = backing.slice();
             backing.capacity(0);
-            SchemaScalarType scalarType = SchemaTypeRegister.resolve("int32_t");
+            SchemaType scalarType = SchemaTypeRegister.resolve("int32_t");
             TooLessBytesException error = assertThrows(TooLessBytesException.class,
                     () -> scalarType.read(view, ByteOrder.BIG_ENDIAN));
             assertEquals(Integer.BYTES, error.getExpectLength());
@@ -207,8 +207,8 @@ public class SchemaScalarTypeBuiltinValueTest
 
     private static void assertRoundTrip(String typeName, Object value, ByteOrder byteOrder, byte[] expectedBytes)
     {
-        SchemaScalarType scalar = SchemaTypeRegister.resolve(typeName);
-        ByteBuf output = Unpooled.buffer(expectedBytes.length);
+        SchemaType scalar = SchemaTypeRegister.resolve(typeName);
+        ByteBuf    output = Unpooled.buffer(expectedBytes.length);
         ByteBuf input = Unpooled.wrappedBuffer(expectedBytes);
         try {
             scalar.write(output, byteOrder, value);
@@ -223,8 +223,8 @@ public class SchemaScalarTypeBuiltinValueTest
 
     private static void assertInvalid(String typeName, Object value)
     {
-        SchemaScalarType scalar = SchemaTypeRegister.resolve(typeName);
-        ByteBuf output = Unpooled.buffer();
+        SchemaType scalar = SchemaTypeRegister.resolve(typeName);
+        ByteBuf    output = Unpooled.buffer();
         try {
             assertThrows(IllegalArgumentException.class,
                          () -> scalar.write(output, ByteOrder.BIG_ENDIAN, value));

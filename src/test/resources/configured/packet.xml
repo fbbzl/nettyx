@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <structs namespace="packet">
-    <struct name="Header" endian="LE">
+    <Header endian="LE">
         <int32_t name="id"/>
         <uint16_t name="flags"/>
-    </struct>
+    </Header>
 </structs>

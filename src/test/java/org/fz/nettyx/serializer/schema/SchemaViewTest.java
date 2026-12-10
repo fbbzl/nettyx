@@ -5,9 +5,12 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
+import org.fz.nettyx.serializer.schema.type.BasicSchemaType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.math.BigInteger;
 import java.nio.ByteOrder;
@@ -33,24 +36,6 @@ import static org.junit.Assert.*;
  */
 public class SchemaViewTest
 {
-    static {
-        SchemaTypeRegister.register("NullBasic", Byte.BYTES, (buffer, order) -> {
-            int value = buffer.readUnsignedByte();
-            return value == 0 ? null : value;
-        }, (buffer, order, value) -> buffer.writeByte(value == null ? 0 : (Integer) value));
-
-        SchemaTypeRegister.register("CTestHugeInteger", Long.BYTES, (buffer, order) -> {
-            long bits = order == ByteOrder.LITTLE_ENDIAN ? buffer.readLongLE() : buffer.readLong();
-            return bits == 0 ? BigInteger.ONE.shiftLeft(2048) : new FractionalConversion();
-        }, (buffer, order, value) -> {
-            long bits = ((BigInteger) value).longValue();
-            if (order == ByteOrder.LITTLE_ENDIAN)
-                buffer.writeLongLE(bits);
-            else
-                buffer.writeLong(bits);
-        });
-    }
-
     private static final SchemaContext CONTEXT = SchemaContext.load("schema/device.xml");
     private static final SchemaContext UNSIGNED_CONTEXT = SchemaContext.load("schema/device.xml", "schema/unsigned.xml");
     private static final int MESSAGE_LENGTH = 67;
@@ -189,7 +174,7 @@ public class SchemaViewTest
     }
 
     @Test
-    public void invalidViewsAndTypedReadsReportTheirContracts()
+    public void invalidViewsAndTypedReadsReportTheirContracts() throws Exception
     {
         SchemaSerializer serializer = CONTEXT.serializer("device.Message");
         assertThrows(NullPointerException.class, () -> serializer.view(null));
@@ -223,8 +208,17 @@ public class SchemaViewTest
         assertTypeError(() -> view.getInt(null), "device.Message", "null", "int", "missing");
         assertTypeError(() -> view.getString("payload"), "device.Message", "payload", "String", "byte[]");
 
-        SchemaView nullable = CONTEXT.serializer("device.Nullable").view(Unpooled.wrappedBuffer(new byte[1]));
-        assertTypeError(() -> nullable.getInt("value"), "device.Nullable", "value", "int", "null");
+        ByteBuf nullableSource = Unpooled.wrappedBuffer(new byte[1]);
+        try {
+            SchemaType nullableType = BasicSchemaType.withCheckedReader(1,
+                    (buffer, order) -> { buffer.readByte(); return null; },
+                    (buffer, order, value) -> buffer.writeByte(0));
+            SchemaView nullable = customView("Nullable", nullableType, nullableSource);
+            assertTypeError(() -> nullable.getInt("value"), "device.Nullable", "value", "int", "null");
+        }
+        finally {
+            nullableSource.release();
+        }
     }
 
     @Test
@@ -295,11 +289,11 @@ public class SchemaViewTest
     }
 
     @Test
-    public void floatingPointGettersRejectBigIntegerFromCustomScalar()
+    public void floatingPointGettersRejectBigIntegerFromCustomScalar() throws Exception
     {
         ByteBuf source = Unpooled.buffer(8).writeZero(8);
         try {
-            SchemaView view = UNSIGNED_CONTEXT.serializer("device.HugeInteger").view(source);
+            SchemaView view = customView("HugeInteger", hugeIntegerType(), source);
             assertTypeError(() -> view.getFloat("value"), "device.HugeInteger", "value", "float", "java.math.BigInteger");
             assertTypeError(() -> view.getDouble("value"), "device.HugeInteger", "value", "double", "java.math.BigInteger");
         }
@@ -309,11 +303,11 @@ public class SchemaViewTest
     }
 
     @Test
-    public void floatingPointGettersRejectBigIntegerSubclassFromCustomScalar()
+    public void floatingPointGettersRejectBigIntegerSubclassFromCustomScalar() throws Exception
     {
         ByteBuf source = Unpooled.buffer(Long.BYTES).writeLong(1L);
         try {
-            SchemaView view = UNSIGNED_CONTEXT.serializer("device.HugeInteger").view(source);
+            SchemaView view = customView("HugeInteger", hugeIntegerType(), source);
             assertTypeError(() -> view.getFloat("value"), "device.HugeInteger", "value", "float",
                             "FractionalConversion");
             assertTypeError(() -> view.getDouble("value"), "device.HugeInteger", "value", "double",
@@ -349,6 +343,24 @@ public class SchemaViewTest
 
         assertEquals(Set.of("byteLength", "getByte", "getShort", "getInt", "getLong", "getFloat",
                             "getBigInteger", "getDouble", "getBoolean", "getString", "getBytes", "getList", "getMap"), methods);
+    }
+
+    private static SchemaType hugeIntegerType()
+    {
+        return BasicSchemaType.withCheckedReader(Long.BYTES, (buffer, order) -> {
+            long bits = order == ByteOrder.LITTLE_ENDIAN ? buffer.readLongLE() : buffer.readLong();
+            return bits == 0 ? BigInteger.ONE.shiftLeft(2048) : new FractionalConversion();
+        }, (buffer, order, value) -> buffer.writeLong(((BigInteger) value).longValue()));
+    }
+
+    private static SchemaView customView(String name, SchemaType type, ByteBuf source) throws Exception
+    {
+        SchemaDefinition schema = new SchemaDefinition("device", name, ByteOrder.BIG_ENDIAN,
+                List.of(SchemaDefinition.SchemaField.scalarField("value", type)));
+        Constructor<SchemaContext> constructor = SchemaContext.class.getDeclaredConstructor(Map.class);
+        constructor.setAccessible(true);
+        SchemaContext context = constructor.newInstance(Map.of(schema.fqName(), schema));
+        return context.serializer(schema.fqName()).view(source);
     }
 
     private static ByteBuf messageBuffer(boolean direct, int id, long timestamp)

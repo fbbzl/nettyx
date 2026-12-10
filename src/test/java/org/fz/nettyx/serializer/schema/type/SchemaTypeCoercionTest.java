@@ -13,7 +13,7 @@ import java.util.Optional;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
-public class SchemaScalarTypeCoercionTest
+public class SchemaTypeCoercionTest
 {
     @Test
     public void builtInWritersRejectValuesOutsideTheirJavaTypes()
@@ -37,8 +37,8 @@ public class SchemaScalarTypeCoercionTest
 
     private static void assertWrongType(String typeName, Object value)
     {
-        SchemaScalarType type = SchemaTypeRegister.resolve(typeName);
-        ByteBuf buffer = Unpooled.buffer();
+        SchemaType type   = SchemaTypeRegister.resolve(typeName);
+        ByteBuf    buffer = Unpooled.buffer();
         try {
             buffer.writeByte(42);
             assertThrows(typeName, ClassCastException.class, () -> type.write(buffer, ByteOrder.BIG_ENDIAN, value));

@@ -31,12 +31,12 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.37</version>
+    <version>2.6.38</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.37'
+implementation 'io.github.fbbzl:nettyx:2.6.38'
 ```
 
 ---
@@ -82,6 +82,53 @@ public class Login {
 Login login = StructSerializer.toStruct(buf, Login.class);
 byte[] bytes = StructSerializer.toBytes(login);
 ```
+
+### XML schema
+
+Define custom integers in a separate `types.xml` document. `length` is a byte width from 1 to 8,
+and `signed` must be `true` or `false`.
+
+```xml
+<types>
+    <uint24_t type="integer" length="3" signed="false"/>
+</types>
+```
+
+Structure names come from their XML tags. This `device.xml` document defines `device.packet`.
+
+```xml
+<structs namespace="device">
+    <packet endian="LE">
+        <uint24_t name="id"/>
+        <array name="values" array-length="3"><uint24_t/></array>
+    </packet>
+</structs>
+```
+
+```java
+SchemaContext context = SchemaContext.load("device.xml", "types.xml");
+SchemaSerializer serializer = context.serializer("device.packet");
+Map<String, Object> values = serializer.doDeserialize(buffer);
+```
+
+Loading collects all type definitions before resolving structure fields, regardless of file order.
+Each load uses its own read-only type table and retains all built-in types. Duplicate names and
+invalid definitions fail initialization. Custom XML definitions currently support `integer`.
+
+| Byte width | Signed Java value | Unsigned Java value |
+|---|---|---|
+| 1 | `Byte` | `Short` |
+| 2 | `Short` | `Integer` |
+| 3 | `Integer` | `Integer` |
+| 4 | `Integer` | `Long` |
+| 5–7 | `Long` | `Long` |
+| 8 | `Long` | `BigInteger` |
+
+Writers accept the Java type returned by readers and validate the integer range. Names preserve case.
+Nested structures use `<ref name="point" struct="geo.Point"/>`, with the referenced XML included in
+the same load. Migrate `<struct name="packet">` to `<packet>` and its matching closing tag.
+Custom type definitions belong under a `<types>` root. The public `SchemaTypeRegister.register`
+methods have been removed. `SchemaTypeRegister.resolve` resolves built-in names.
 
 ### Serial Port — RXTX
 

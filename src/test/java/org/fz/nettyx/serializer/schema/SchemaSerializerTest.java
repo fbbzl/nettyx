@@ -522,9 +522,9 @@ public class SchemaSerializerTest
             Files.writeString(tempFile, """
                     <?xml version="1.0" encoding="UTF-8"?>
                     <structs namespace="temp">
-                        <struct name="T" endian="BE">
+                        <T endian="BE">
                             <int32_t name="v"/>
-                        </struct>
+                        </T>
                     </structs>
                     """);
 

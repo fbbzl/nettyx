@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <structs namespace="device">
-    <struct name="Unsigned">
+    <Unsigned>
         <uint64_t name="value"/>
-    </struct>
-    <struct name="HugeInteger">
-        <CTestHugeInteger name="value"/>
-    </struct>
+    </Unsigned>
 </structs>

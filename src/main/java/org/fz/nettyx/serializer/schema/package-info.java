@@ -11,7 +11,8 @@
  * {@code MissingField} enum distinguishes an absent field when reporting a lookup error.
  *
  * <p>The {@code schema.type} subpackage defines fixed-width scalar types and their read and write behavior.
- * Implement {@link org.fz.nettyx.serializer.schema.type.SchemaScalarType} and register it by name with
- * {@link SchemaContext.SchemaTypeRegister} to use a custom scalar in a schema.
+ * Declare custom integers in XML documents rooted at {@code <types>}.
+ * {@link SchemaContext#load(String...)} resolves all type definitions before loading structures
+ * and keeps the resulting type table private to that initialization.
  */
 package org.fz.nettyx.serializer.schema;

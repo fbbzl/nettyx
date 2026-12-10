@@ -1,7 +1,8 @@
 /**
  * Reads XML schema definitions.
  *
- * <p>{@link XmlSchemaParser} takes field types from element names and reads nested structure references
- * from {@code <ref>} elements. The parser validates attributes such as length and charset.
+ * <p>{@link XmlSchemaParser} collects integer definitions from {@code <types>} documents first,
+ * then reads named structure tags under {@code <structs>}. Field types come from element names,
+ * and nested structure references use {@code <ref>}. The parser validates length and charset attributes.
  */
 package org.fz.nettyx.serializer.schema.parser;

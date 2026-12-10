@@ -8,6 +8,8 @@ import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.schema.SchemaDefinition;
 import org.fz.nettyx.serializer.schema.SchemaDefinition.SchemaField;
 import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
+import org.fz.nettyx.serializer.schema.type.BasicSchemaType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
@@ -26,29 +28,31 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Parses XML schema configuration:
+ * Parses XML type and structure definitions.
  * <pre>{@code
  * <?xml version="1.0" encoding="UTF-8"?>
  * <!DOCTYPE structs PUBLIC "-//fbbzl//DTD Nettyx Struct Config 1.0//EN" "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd">
  * <structs namespace="device">
- *     <struct name="Device" endian="LE">
+ *     <Device endian="LE">
  *         <int32_t name="id"/>
  *         <string name="name" length="16" charset="GBK"/>
  *         <bytes name="raw" length="4"/>
  *         <array name="values" array-length="10"><int32_t/></array>
  *         <ref name="gps" struct="geo.GpsPoint"/>
  *         <array name="tail" array-length="*"><uint8_t/></array>
- *     </struct>
+ *     </Device>
  * </structs>
  * }</pre>
  * Load the schema that defines {@code geo.GpsPoint} alongside this one.
  * The optional DOCTYPE resolves to a bundled DTD that declares the built-in field tags.
  * An array contains one unnamed scalar or {@code <ref>} element. Its {@code array-length}
  * is a positive integer or {@code *} for an array at the end of the struct.
- * A registered scalar can also be used as a tag if its name is a valid XML element name
- * other than the reserved {@code ref}, {@code array}, and {@code field} names.
+ * Custom integers are declared in separate documents rooted at {@code <types>}, for example
+ * {@code <types><uint24_t type="integer" length="3" signed="false"/></types>}.
+ * All type documents are processed before any structure fields are resolved.
  *
  * @author fengbinbin
  * @version 1.0
@@ -63,8 +67,6 @@ public class XmlSchemaParser
 
     static final String DTD_RESOURCE = "org/fz/nettyx/serializer/schema/struct-config.dtd";
 
-    SchemaFieldParser fieldParser = new SchemaFieldParser();
-
     /**
      * Defines structural and reserved element names.
      *
@@ -77,6 +79,7 @@ public class XmlSchemaParser
     {
         private static final String SCHEMAS      = "structs";
         private static final String SCHEMA       = "struct";
+        private static final String TYPES        = "types";
         private static final String REF          = "ref";
         private static final String ARRAY        = "array";
         private static final String LEGACY_FIELD = "field";
@@ -97,6 +100,7 @@ public class XmlSchemaParser
         String NAME                = "name";
         String ENDIAN              = "endian";
         String TYPE                = "type";
+        String SIGNED              = "signed";
         String SCHEMA_REF          = Tag.SCHEMA;
         String LENGTH              = "length";
         String ARRAY_LENGTH        = "array-length";
@@ -107,6 +111,12 @@ public class XmlSchemaParser
 
     public Map<String, SchemaDefinition> parse(String location, InputStream input)
     {
+        return parseAll(List.of(read(location, input)));
+    }
+
+    /** Reads one XML document without resolving any types or structure fields. */
+    public DocumentSource read(String location, InputStream input)
+    {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             harden(factory);
@@ -114,23 +124,10 @@ public class XmlSchemaParser
             DocumentBuilder builder = factory.newDocumentBuilder();
             builder.setEntityResolver(schemaDtdResolver());
 
-            Element schemasEl = builder.parse(input).getDocumentElement();
-            if (!Tag.SCHEMAS.equals(schemasEl.getTagName()))
-                throw new StructDefinitionException("root element must be <structs>, location: [" + location + "]");
-
-            String namespace = requiredAttr(schemasEl, Attributes.NAMESPACE, location);
-
-            Map<String, SchemaDefinition> schemas = new LinkedHashMap<>();
-            for (Node child = schemasEl.getFirstChild(); child != null; child = child.getNextSibling()) {
-                if (!(child instanceof Element schemaEl)) continue;
-                if (!Tag.SCHEMA.equals(schemaEl.getTagName()))
-                    throw new StructDefinitionException("only <struct> elements are allowed inside <structs>, found <"
-                                                        + schemaEl.getTagName() + ">, location: [" + location + "]");
-                SchemaDefinition schema = parseSchema(namespace, schemaEl, location);
-                if (schemas.put(schema.fqName(), schema) != null)
-                    throw new StructDefinitionException("duplicated struct [" + schema.fqName() + "], location: [" + location + "]");
-            }
-            return schemas;
+            Element root = builder.parse(input).getDocumentElement();
+            if (!Tag.SCHEMAS.equals(root.getTagName()) && !Tag.TYPES.equals(root.getTagName()))
+                throw new StructDefinitionException("root element must be <types> or <structs>, location: [" + location + "]");
+            return new DocumentSource(location, root);
         }
         catch (StructDefinitionException definitionError) {
             throw definitionError;
@@ -140,17 +137,122 @@ public class XmlSchemaParser
         }
     }
 
-    private SchemaDefinition parseSchema(String namespace, Element schemaEl, String location)
+    /** Collects all custom types into a read-only table before parsing any structures. */
+    public Map<String, SchemaDefinition> parseAll(List<DocumentSource> sources)
     {
-        String    name      = requiredAttr(schemaEl, Attributes.NAME, location);
+        Map<String, SchemaType> types = new LinkedHashMap<>(SchemaTypeRegister.builtInTypes());
+        for (DocumentSource source : sources) {
+            if (Tag.TYPES.equals(source.root.getTagName())) parseTypes(source, types);
+        }
+        SchemaFieldParser fieldParser = new SchemaFieldParser(Map.copyOf(types));
+        Map<String, SchemaDefinition> schemas = new LinkedHashMap<>();
+        for (DocumentSource source : sources) {
+            if (Tag.SCHEMAS.equals(source.root.getTagName())) parseSchemas(source, fieldParser, schemas);
+        }
+        return schemas;
+    }
+
+    private void parseTypes(DocumentSource source, Map<String, SchemaType> types)
+    {
+        validateAttributes(source.root, "location: [" + source.location + "]");
+        Set<String> reserved = Set.of(Tag.TYPES, Tag.SCHEMAS, Tag.SCHEMA, Tag.REF, Tag.ARRAY,
+                                      Tag.LEGACY_FIELD, "string", "bytes");
+        for (Node child = source.root.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (!(child instanceof Element typeEl)) {
+                rejectValue(child, "type definitions", source.location);
+                continue;
+            }
+            String name = typeEl.getTagName();
+            if (reserved.contains(name) || types.containsKey(name))
+                throw new StructDefinitionException("duplicated or reserved type [" + name + "], location: [" + source.location + "]");
+            validateAttributes(typeEl, "location: [" + source.location + "]", Attributes.TYPE, Attributes.LENGTH, Attributes.SIGNED);
+            for (Node content = typeEl.getFirstChild(); content != null; content = content.getNextSibling()) {
+                if (content instanceof Element)
+                    throw new StructDefinitionException("type definitions must be empty, location: [" + source.location + "]");
+                rejectValue(content, "type definitions", source.location);
+            }
+            types.put(name, parseIntegerType(typeEl, source.location));
+        }
+    }
+
+    private SchemaType parseIntegerType(Element typeEl, String location)
+    {
+        String family = requiredAttr(typeEl, Attributes.TYPE, location);
+        if (!"integer".equals(family))
+            throw new StructDefinitionException("unknown type family [" + family + "], location: [" + location + "]");
+        String length = requiredAttr(typeEl, Attributes.LENGTH, location);
+        String signed = requiredAttr(typeEl, Attributes.SIGNED, location);
+        if (!"true".equals(signed) && !"false".equals(signed))
+            throw new StructDefinitionException("invalid [signed] value [" + signed + "], location: [" + location + "]");
+        try {
+            return BasicSchemaType.integer(Integer.parseInt(length), Boolean.parseBoolean(signed));
+        }
+        catch (IllegalArgumentException error) {
+            throw new StructDefinitionException("invalid integer [length] value [" + length + "], location: [" + location + "]", error);
+        }
+    }
+
+    private void parseSchemas(DocumentSource source, SchemaFieldParser fieldParser, Map<String, SchemaDefinition> schemas)
+    {
+        validateAttributes(source.root, "location: [" + source.location + "]", Attributes.NAMESPACE);
+        String namespace = requiredAttr(source.root, Attributes.NAMESPACE, source.location);
+        for (Node child = source.root.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (!(child instanceof Element schemaEl)) {
+                rejectValue(child, "<structs>", source.location);
+                continue;
+            }
+            if (Tag.TYPES.equals(schemaEl.getTagName()) || schemaEl.hasAttribute(Attributes.TYPE))
+                throw new StructDefinitionException("type definitions must be inside a <types> root, location: [" + source.location + "]");
+            validateAttributes(schemaEl, "location: [" + source.location + "]", Attributes.ENDIAN);
+            SchemaDefinition schema = parseSchema(namespace, schemaEl, source.location, fieldParser);
+            if (schemas.putIfAbsent(schema.fqName(), schema) != null)
+                throw new StructDefinitionException("duplicated struct [" + schema.fqName() + "], location: [" + source.location + "]");
+        }
+    }
+
+    private static void validateAttributes(Element element, String sourceDescription, String... allowedNames)
+    {
+        NamedNodeMap attributes = element.getAttributes();
+        List<String> allowed = List.of(allowedNames);
+        for (int i = 0; i < attributes.getLength(); i++) {
+            String name = attributes.item(i).getNodeName();
+            if (!allowed.contains(name))
+                throw new StructDefinitionException("unexpected attribute [" + name + "] on <" + element.getTagName()
+                                                    + ">, " + sourceDescription);
+        }
+    }
+
+    private static void rejectValue(Node node, String definition, String location)
+    {
+        if (SchemaFieldParser.hasValue(node, true))
+            throw new StructDefinitionException(definition + " cannot contain values, location: [" + location + "]");
+    }
+
+    private SchemaDefinition parseSchema(String namespace, Element schemaEl, String location, SchemaFieldParser fieldParser)
+    {
+        String    name      = schemaEl.getTagName();
         ByteOrder byteOrder = parseEndian(attr(schemaEl, Attributes.ENDIAN), namespace + "." + name, location);
 
         List<SchemaField> fields = new ArrayList<>();
         for (Node child = schemaEl.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child instanceof Element fieldEl) fields.add(fieldParser.parse(fieldEl, namespace + "." + name, location));
+            else rejectValue(child, "struct [" + namespace + "." + name + "]", location);
         }
 
         return new SchemaDefinition(namespace, name, byteOrder, fields);
+    }
+
+    /** Holds a parsed document snapshot until both initialization phases complete. */
+    public static final class DocumentSource
+    {
+        private final String location;
+        private final Element root;
+
+        private DocumentSource(String location, Element root)
+        {
+            this.location = location;
+            this.root = root;
+        }
     }
 
     private static ByteOrder parseEndian(String endian, String schemaName, String location)
@@ -213,6 +315,20 @@ public class XmlSchemaParser
      */
     private static final class SchemaFieldParser
     {
+        private final Map<String, SchemaType> types;
+
+        private SchemaFieldParser(Map<String, SchemaType> types)
+        {
+            this.types = types;
+        }
+
+        private SchemaType resolve(String name)
+        {
+            SchemaType type = types.get(name);
+            if (type == null) throw new TypeJudgmentException("unknown scalar type [" + name + "] in struct config");
+            return type;
+        }
+
         SchemaField parse(Element fieldEl, String schemaName, String location)
         {
             FieldSource source = new FieldSource(schemaName, location);
@@ -237,6 +353,7 @@ public class XmlSchemaParser
                 throw new StructDefinitionException(fieldError(fieldEl, "only <ref> can declare [struct]", source));
             if (fieldEl.hasAttribute(Attributes.ARRAY_LENGTH))
                 throw new StructDefinitionException(fieldError(fieldEl, "only <array> can declare [array-length]", source));
+            validateFieldAttributes(fieldEl, source, Attributes.NAME, Attributes.SCHEMA_REF, Attributes.LENGTH, Attributes.CHARSET);
             validateFieldContent(fieldEl, source, false);
 
             String name    = requiredAttr(fieldEl, Attributes.NAME, source.location());
@@ -250,7 +367,7 @@ public class XmlSchemaParser
 
         private SchemaField parseArrayField(Element arrayEl, FieldSource source)
         {
-            validateArrayAttributes(arrayEl, source, Attributes.NAME, Attributes.ARRAY_LENGTH);
+            validateFieldAttributes(arrayEl, source, Attributes.NAME, Attributes.ARRAY_LENGTH);
             String name        = requiredAttr(arrayEl, Attributes.NAME, source.location());
             String arrayLength = requiredAttr(arrayEl, Attributes.ARRAY_LENGTH, source.location());
 
@@ -262,11 +379,11 @@ public class XmlSchemaParser
             validateFieldContent(element, source, true);
 
             if (Tag.REF.equals(tag)) {
-                validateArrayAttributes(element, source, Attributes.SCHEMA_REF);
+                validateFieldAttributes(element, source, Attributes.SCHEMA_REF);
                 String schemaRef = requiredAttr(element, Attributes.SCHEMA_REF, source.location());
                 return parseReferenceArray(name, schemaRef, arrayLength, source);
             }
-            validateArrayAttributes(element, source);
+            validateFieldAttributes(element, source);
             return parseScalarArray(name, tag, arrayLength, source);
         }
 
@@ -283,16 +400,10 @@ public class XmlSchemaParser
             return element;
         }
 
-        private static void validateArrayAttributes(Element element, FieldSource source, String... allowedAttributes)
+        private static void validateFieldAttributes(Element element, FieldSource source, String... allowedAttributes)
         {
-            NamedNodeMap attributes = element.getAttributes();
-            List<String> allowed   = List.of(allowedAttributes);
-            for (int i = 0; i < attributes.getLength(); i++) {
-                String name = attributes.item(i).getNodeName();
-                if (!allowed.contains(name))
-                    throw new StructDefinitionException(fieldError(
-                            element, "unexpected attribute [" + name + "] in array declaration", source));
-            }
+            validateAttributes(element, "struct [" + source.schemaName() + "], location: [" + source.location() + "]",
+                               allowedAttributes);
         }
 
         private static void rejectLegacyArrayAttributes(Element element, FieldSource source)
@@ -346,7 +457,7 @@ public class XmlSchemaParser
             }
 
             if (length != null) throw definitionError("scalar field can not declare [length]", name, source);
-            return SchemaField.scalarField(name, SchemaTypeRegister.resolve(type));
+            return SchemaField.scalarField(name, resolve(type));
         }
 
         private SchemaField parseScalarArray(String name, String type, String length, FieldSource source)
@@ -355,7 +466,7 @@ public class XmlSchemaParser
                 throw definitionError("array element type [" + type + "] is not supported", name, source);
 
             Integer arrayLength = parseArrayLength(length, name, source);
-            return SchemaField.scalarArray(name, SchemaTypeRegister.resolve(type), arrayLength, arrayLength == null);
+            return SchemaField.scalarArray(name, resolve(type), arrayLength, arrayLength == null);
         }
 
         private SchemaField parseReferenceArray(String name, String schemaRef, String length, FieldSource source)

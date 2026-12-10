@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <structs namespace="badlen">
-    <struct name="C" endian="BE">
+    <C endian="BE">
         <string name="v"/>
-    </struct>
+    </C>
 </structs>

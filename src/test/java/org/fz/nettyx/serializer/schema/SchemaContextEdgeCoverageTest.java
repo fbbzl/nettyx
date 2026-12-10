@@ -63,7 +63,7 @@ public class SchemaContextEdgeCoverageTest
     {
         Path temp = Files.createTempFile("schema", ".conf");
         try {
-            Files.writeString(temp, "<structs namespace='x'><struct name='S'/></structs>", StandardCharsets.UTF_8);
+            Files.writeString(temp, "<structs namespace='x'><S/></structs>", StandardCharsets.UTF_8);
             assertEquals(0, SchemaContext.load(temp.toString()).require("x.S").fields().size());
         }
         finally {
@@ -149,8 +149,8 @@ public class SchemaContextEdgeCoverageTest
         try {
             Files.writeString(temp, """
                     <structs namespace="packet">
-                        <struct name="Batch">%s</struct>
-                        <struct name="Child"><ref name="data" struct="device.Flexible"/></struct>
+                        <Batch>%s</Batch>
+                        <Child><ref name="data" struct="device.Flexible"/></Child>
                     </structs>
                     """.formatted(fields), StandardCharsets.UTF_8);
             return SchemaContext.load(temp.toString(), "configured/device.xml", "configured/geo.xml");
@@ -166,10 +166,10 @@ public class SchemaContextEdgeCoverageTest
         Path temp = Files.createTempFile("overflow-schema", ".xml");
         try {
             Files.writeString(temp, """
-                    <structs namespace="overflow"><struct name="Large">
+                    <structs namespace="overflow"><Large>
                         <bytes name="first" length="2147483647"/>
                         <bytes name="second" length="1"/>
-                    </struct></structs>
+                    </Large></structs>
                     """, StandardCharsets.UTF_8);
 
             String location = temp.toString();
@@ -186,9 +186,9 @@ public class SchemaContextEdgeCoverageTest
         Path temp = Files.createTempFile("overflow-array-schema", ".xml");
         try {
             Files.writeString(temp, """
-                    <structs namespace="overflow"><struct name="Large">
+                    <structs namespace="overflow"><Large>
                         <array name="values" array-length="536870912"><int32_t/></array>
-                    </struct></structs>
+                    </Large></structs>
                     """, StandardCharsets.UTF_8);
 
             String location = temp.toString();
@@ -208,9 +208,9 @@ public class SchemaContextEdgeCoverageTest
         Path temp = Files.createTempFile("invalid-schema", ".xml");
         try {
             Files.writeString(temp, """
-                    <structs namespace="x"><struct name="S">
+                    <structs namespace="x"><S>
                         <ref name="nested" struct="Missing"/>
-                    </struct></structs>
+                    </S></structs>
                     """, StandardCharsets.UTF_8);
             String location = temp.toString();
             assertThrows(StructDefinitionException.class, () -> SchemaContext.load(location));

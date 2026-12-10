@@ -21,9 +21,9 @@ public class SchemaParserEdgeCoverageTest
     @Test
     public void rejectsDuplicateFieldNames()
     {
-        String xml = "<structs namespace=\"x\"><struct name=\"S\">"
+        String xml = "<structs namespace=\"x\"><S>"
                      + "<uint8_t name=\"id\"/><int32_t name=\"id\"/>"
-                     + "</struct></structs>";
+                     + "</S></structs>";
 
         assertDuplicateFieldNameRejected(() -> new XmlSchemaParser().parse("duplicate.xml", input(xml)));
     }
@@ -32,10 +32,10 @@ public class SchemaParserEdgeCoverageTest
     public void rejectsFieldAfterFlexibleArray()
     {
         String xml = """
-                <structs namespace="x"><struct name="S">
+                <structs namespace="x"><S>
                     <array name="payload" array-length="*"><uint8_t/></array>
                     %s
-                </struct></structs>
+                </S></structs>
                 """;
         XmlSchemaParser parser = new XmlSchemaParser();
         for (String tail : new String[]{"<uint8_t name='checksum'/>",

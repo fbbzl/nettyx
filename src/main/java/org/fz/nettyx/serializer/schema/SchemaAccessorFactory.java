@@ -5,8 +5,8 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.schema.SchemaDefinition.SchemaField;
-import org.fz.nettyx.serializer.schema.type.BasicSchemaScalarType;
-import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
+import org.fz.nettyx.serializer.schema.type.BasicSchemaType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.ConstantDynamic;
 import org.objectweb.asm.Handle;
@@ -50,14 +50,14 @@ final class SchemaAccessorFactory
             H_INVOKESTATIC, Type.getInternalName(MethodHandles.class), "classDataAt",
             descriptor(Object.class, MethodHandles.Lookup.class, String.class, Class.class, int.class), false);
 
-    private static final Map<SchemaScalarType, DirectWrite> DIRECT_WRITES = new IdentityHashMap<>(Map.of(
-            BasicSchemaScalarType.INT8, new DirectWrite(Byte.class, byte.class, "byteValue", "writeByte", "writeByte"),
-            BasicSchemaScalarType.INT16, new DirectWrite(Short.class, short.class, "shortValue", "writeShort", "writeShortLE"),
-            BasicSchemaScalarType.INT32, new DirectWrite(Integer.class, int.class, "intValue", "writeInt", "writeIntLE"),
-            BasicSchemaScalarType.INT64, new DirectWrite(Long.class, long.class, "longValue", "writeLong", "writeLongLE"),
-            BasicSchemaScalarType.FLOAT, new DirectWrite(Float.class, float.class, "floatValue", "writeFloat", "writeFloatLE"),
-            BasicSchemaScalarType.DOUBLE, new DirectWrite(Double.class, double.class, "doubleValue", "writeDouble", "writeDoubleLE"),
-            BasicSchemaScalarType.BOOL, new DirectWrite(Boolean.class, boolean.class, "booleanValue", "writeBoolean", "writeBoolean")));
+    private static final Map<SchemaType, DirectWrite> DIRECT_WRITES = new IdentityHashMap<>(Map.of(
+            BasicSchemaType.INT8, new DirectWrite(Byte.class, byte.class, "byteValue", "writeByte", "writeByte"),
+            BasicSchemaType.INT16, new DirectWrite(Short.class, short.class, "shortValue", "writeShort", "writeShortLE"),
+            BasicSchemaType.INT32, new DirectWrite(Integer.class, int.class, "intValue", "writeInt", "writeIntLE"),
+            BasicSchemaType.INT64, new DirectWrite(Long.class, long.class, "longValue", "writeLong", "writeLongLE"),
+            BasicSchemaType.FLOAT, new DirectWrite(Float.class, float.class, "floatValue", "writeFloat", "writeFloatLE"),
+            BasicSchemaType.DOUBLE, new DirectWrite(Double.class, double.class, "doubleValue", "writeDouble", "writeDoubleLE"),
+            BasicSchemaType.BOOL, new DirectWrite(Boolean.class, boolean.class, "booleanValue", "writeBoolean", "writeBoolean")));
 
     private final ClassWriter classFile = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
     private final List<Object> constants = new ArrayList<>();
@@ -193,10 +193,10 @@ final class SchemaAccessorFactory
 
     private void addScalarRead(MethodVisitor method, SchemaField field, ByteOrder order)
     {
-        loadConstant(method, SchemaScalarType.class, field.scalarType());
+        loadConstant(method, SchemaType.class, field.scalarType());
         method.visitVarInsn(ALOAD, 2);
         loadByteOrder(method, order);
-        method.visitMethodInsn(INVOKEINTERFACE, Type.getInternalName(SchemaScalarType.class), "read",
+        method.visitMethodInsn(INVOKEINTERFACE, Type.getInternalName(SchemaType.class), "read",
                                descriptor(Object.class, ByteBuf.class, ByteOrder.class), true);
     }
 

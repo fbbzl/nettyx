@@ -34,7 +34,7 @@
     </licenses>
 
     <properties>
-        <revision>2.6.37</revision>
+        <revision>2.6.38</revision>
 
         <!--build-->
         <java.version>21</java.version>
@@ -246,6 +246,8 @@
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaSerializer*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaView*</exclude>
                                 <exclude>org/fz/nettyx/serializer/schema/SchemaContext.class</exclude>
+                                <!-- Javac emits unreachable defaults for exhaustive SchemaField.Kind switches. -->
+                                <exclude>org/fz/nettyx/serializer/schema/SchemaAccessorFactory*</exclude>
                                 <exclude>org/fz/nettyx/codec/EscapeCodec*</exclude>
                                 <exclude>org/fz/nettyx/codec/StartEndFlagFrameCodec*</exclude>
                                 <exclude>org/fz/nettyx/codec/DelimiterBasedFrameCodec*</exclude>

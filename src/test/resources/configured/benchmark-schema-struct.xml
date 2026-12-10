@@ -1,9 +1,9 @@
 <structs namespace="comparison">
-    <struct name="Point" endian="LE">
+    <Point endian="LE">
         <int32_t name="x"/>
         <int32_t name="y"/>
-    </struct>
-    <struct name="Small" endian="LE">
+    </Point>
+    <Small endian="LE">
         <int32_t name="id"/>
         <int64_t name="timestamp"/>
         <double name="temperature"/>
@@ -11,8 +11,8 @@
         <string name="name" length="16"/>
         <bytes name="payload" length="32"/>
         <ref name="point" struct="Point"/>
-    </struct>
-    <struct name="Large" endian="LE">
+    </Small>
+    <Large endian="LE">
         <int32_t name="id"/>
         <int64_t name="timestamp"/>
         <double name="temperature"/>
@@ -20,5 +20,5 @@
         <string name="name" length="16"/>
         <bytes name="payload" length="1024"/>
         <ref name="point" struct="Point"/>
-    </struct>
+    </Large>
 </structs>

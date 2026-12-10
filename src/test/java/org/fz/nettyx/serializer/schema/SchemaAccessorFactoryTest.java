@@ -6,7 +6,8 @@ import io.netty.buffer.Unpooled;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.schema.SchemaDefinition.SchemaField;
 import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
-import org.fz.nettyx.serializer.schema.type.SchemaScalarType;
+import org.fz.nettyx.serializer.schema.type.BasicSchemaType;
+import org.fz.nettyx.serializer.schema.type.SchemaType;
 import org.junit.Test;
 
 import java.lang.invoke.MethodHandles;
@@ -172,8 +173,8 @@ public class SchemaAccessorFactoryTest
     @Test
     public void generatedAccessorHandlesArraysAndCustomScalarsInNestedLayouts()
     {
-        SchemaScalarType custom = SchemaTypeRegister.register(
-                "encoder_test_scalar", 1, (buffer, order) -> buffer.readByte(),
+        SchemaType custom = BasicSchemaType.withCheckedReader(
+                1, (buffer, order) -> buffer.readByte(),
                 (buffer, order, value) -> buffer.writeByte(((Number) value).intValue()));
         SchemaField child = SchemaField.schemaField("child", "Child");
         SchemaField array = SchemaField.scalarArray("samples", SchemaTypeRegister.resolve("int16_t"), 2, false);

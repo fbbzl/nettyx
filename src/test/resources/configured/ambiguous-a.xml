@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <structs namespace="a">
-    <struct name="Point" endian="BE">
+    <Point endian="BE">
         <int32_t name="v"/>
-    </struct>
+    </Point>
 </structs>

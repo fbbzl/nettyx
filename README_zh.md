@@ -31,12 +31,12 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.37</version>
+    <version>2.6.38</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.37'
+implementation 'io.github.fbbzl:nettyx:2.6.38'
 ```
 
 ---
@@ -82,6 +82,51 @@ public class Login {
 Login login = StructSerializer.toStruct(buf, Login.class);
 byte[] bytes = StructSerializer.toBytes(login);
 ```
+
+### XML Schema
+
+自定义整数放在独立的 `types.xml` 中。`length` 为 1–8 字节，`signed` 必须显式填写 `true` 或 `false`。
+
+```xml
+<types>
+    <uint24_t type="integer" length="3" signed="false"/>
+</types>
+```
+
+结构名取自 XML 标签。下面的 `device.xml` 定义了 `device.packet`。
+
+```xml
+<structs namespace="device">
+    <packet endian="LE">
+        <uint24_t name="id"/>
+        <array name="values" array-length="3"><uint24_t/></array>
+    </packet>
+</structs>
+```
+
+```java
+SchemaContext context = SchemaContext.load("device.xml", "types.xml");
+SchemaSerializer serializer = context.serializer("device.packet");
+Map<String, Object> values = serializer.doDeserialize(buffer);
+```
+
+加载时先收集全部类型定义，再解析结构字段，文件顺序不影响结果。每次加载使用独立的只读类型表，并保留全部内置类型。
+类型重名或定义非法会使初始化失败。当前 XML 自定义类型支持 `integer`。
+
+| 字节数 | 有符号 Java 值 | 无符号 Java 值 |
+|---|---|---|
+| 1 | `Byte` | `Short` |
+| 2 | `Short` | `Integer` |
+| 3 | `Integer` | `Integer` |
+| 4 | `Integer` | `Long` |
+| 5–7 | `Long` | `Long` |
+| 8 | `Long` | `BigInteger` |
+
+写入值使用读取结果对应的 Java 类型，并校验整数值域。名称保留大小写。
+嵌套结构使用 `<ref name="point" struct="geo.Point"/>`，引用的 XML 需要在同一次加载中提供。
+原有 `<struct name="packet">` 需改成 `<packet>` 并同步修改关闭标签。
+自定义类型必须位于 `<types>` 根节点下。公开的 `SchemaTypeRegister.register` 方法已移除，
+`SchemaTypeRegister.resolve` 用于解析内置类型名。
 
 ### 串口 — RXTX
 

@@ -8,7 +8,9 @@
   <!DOCTYPE structs PUBLIC "-//fbbzl//DTD Nettyx Struct Config 1.0//EN" "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd">
 -->
 
-<!ELEMENT structs (struct*)>
+<!-- Structure names and custom type names are XML tags, so the parser validates their contents. -->
+<!ELEMENT types ANY>
+<!ELEMENT structs ANY>
 <!ATTLIST structs
         namespace CDATA #REQUIRED>
 
@@ -17,11 +19,6 @@
 <!ENTITY % field-tags "%array-element-tags; | string | bytes | array">
 <!-- The parser requires name on standalone scalar and ref fields and forbids it inside array. -->
 <!ENTITY % scalar-attributes "name CDATA #IMPLIED">
-
-<!ELEMENT struct (%field-tags;)*>
-<!ATTLIST struct
-        name    CDATA #REQUIRED
-        endian  (BE | LE | NATIVE | BIG_ENDIAN | LITTLE_ENDIAN) "BE">
 
 <!ELEMENT array (%array-element-tags;)>
 <!ATTLIST array
