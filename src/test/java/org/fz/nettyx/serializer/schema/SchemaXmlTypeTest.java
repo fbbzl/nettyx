@@ -23,7 +23,9 @@ public class SchemaXmlTypeTest
 {
     private static final String TYPES = """
             <types>
-                <uint24_t type="integer" length="3" signed="false"/>
+                <uint24_t type="integer" length="3" signed="false">
+                    <!-- Shared unsigned identifiers use three bytes. -->
+                </uint24_t>
                 <int24_t type="integer" length="3" signed="true"/>
             </types>
             """;
