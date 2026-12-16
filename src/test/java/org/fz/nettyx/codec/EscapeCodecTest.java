@@ -60,6 +60,32 @@ public class EscapeCodecTest {
     }
 
     @Test
+    public void frameDecoderWaitsForCompleteEscapedSequenceAcrossReads() {
+        EscapeMap map = new EscapeMap();
+        map.putHex("7E", "7D5E");
+        EmbeddedChannel channel = new EmbeddedChannel(
+                new StartEndFlagFrameCodec(1024, true, "7E"),
+                new EscapeCodec(map));
+
+        try {
+            assertFalse(channel.writeInbound(Unpooled.wrappedBuffer(new byte[]{0x7E, 0x7D})));
+            assertTrue(channel.writeInbound(Unpooled.wrappedBuffer(new byte[]{0x5E, 0x7E})));
+
+            ByteBuf decoded = channel.readInbound();
+            assertNotNull(decoded);
+            try {
+                assertEquals(1, decoded.readableBytes());
+                assertEquals(0x7E, decoded.readUnsignedByte());
+            } finally {
+                decoded.release();
+            }
+            assertNull(channel.readInbound());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
     public void testNoEscapeNeeded() {
         EscapeMap map = new EscapeMap();
         map.putHex("7E", "7D5E");

@@ -129,7 +129,7 @@ public final class StructAccessorFactory {
         return accessor;
     }
 
-    static void generate(Collection<StructDefinition> definitions) {
+    static synchronized void generate(Collection<StructDefinition> definitions) {
         if (definitions == null || definitions.isEmpty()) return;
 
         Map<Class<?>, StructAccessor> accessors = new HashMap<>(STRUCT_ACCESSOR_CACHE.get());
