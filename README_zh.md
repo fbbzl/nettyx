@@ -31,12 +31,12 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.39</version>
+    <version>2.6.40</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.39'
+implementation 'io.github.fbbzl:nettyx:2.6.40'
 ```
 
 ---
@@ -124,6 +124,7 @@ Map<String, Object> values = serializer.doDeserialize(buffer);
 
 写入值使用读取结果对应的 Java 类型，并校验整数值域。名称保留大小写。
 嵌套结构使用 `<ref name="point" struct="geo.Point"/>`，引用的 XML 需要在同一次加载中提供。
+以下 XML 与类型注册变更从 2.6.39 版本引入。
 原有 `<struct name="packet">` 需改成 `<packet>` 并同步修改关闭标签。
 自定义类型必须位于 `<types>` 根节点下。公开的 `SchemaTypeRegister.register` 方法已移除，
 `SchemaTypeRegister.resolve` 用于解析内置类型名。

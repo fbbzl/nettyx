@@ -31,12 +31,12 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.39</version>
+    <version>2.6.40</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.39'
+implementation 'io.github.fbbzl:nettyx:2.6.40'
 ```
 
 ---
@@ -126,7 +126,8 @@ invalid definitions fail initialization. Custom XML definitions currently suppor
 
 Writers accept the Java type returned by readers and validate the integer range. Names preserve case.
 Nested structures use `<ref name="point" struct="geo.Point"/>`, with the referenced XML included in
-the same load. Migrate `<struct name="packet">` to `<packet>` and its matching closing tag.
+the same load. The following XML and type-registration changes were introduced in version 2.6.39.
+Migrate `<struct name="packet">` to `<packet>` and its matching closing tag.
 Custom type definitions belong under a `<types>` root. The public `SchemaTypeRegister.register`
 methods have been removed. `SchemaTypeRegister.resolve` resolves built-in names.
 
