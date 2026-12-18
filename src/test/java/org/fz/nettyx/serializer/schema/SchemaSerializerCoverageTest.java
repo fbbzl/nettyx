@@ -12,6 +12,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractCollection;
 import java.util.AbstractMap;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Iterator;
@@ -207,6 +208,44 @@ public class SchemaSerializerCoverageTest
         finally {
             writing.release();
         }
+    }
+
+    @Test
+    public void structArraysWhoseReferenceIsNotResolvedWriteThroughTheContext()
+    {
+        SchemaDefinition.SchemaField points = SchemaDefinition.SchemaField.schemaArray("points", "geo.GpsPoint", 2, false);
+        points.setResolvedSchemaRef("geo.GpsPoint");
+        ByteBuf writing = Unpooled.buffer();
+        try {
+            SERIALIZER.writeField(points, Arrays.asList(Map.of("longitude", 1, "latitude", 2), null), ByteOrder.BIG_ENDIAN, writing);
+            assertArrayEquals(new byte[]{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0}, readableBytes(writing));
+        }
+        finally {
+            writing.release();
+        }
+    }
+
+    @Test
+    public void decodedMapHashesAndIgnoresNonStringKeysInBothStorageForms()
+    {
+        ByteBuf input = deviceBuffer(3, "hash", new byte[]{7, 8});
+        Map<String, Object> values;
+        try {
+            values = SERIALIZER.doDeserialize(input);
+        }
+        finally {
+            input.release();
+        }
+
+        assertNull(values.get(42));
+        assertFalse(values.containsKey(42));
+        int fieldOrderHashCode = values.hashCode();
+
+        assertEquals(new LinkedHashMap<>(values).hashCode(), fieldOrderHashCode);
+        assertEquals(3, values.put("id", 30));
+        assertNull(values.get(42));
+        assertFalse(values.containsKey(42));
+        assertEquals(new LinkedHashMap<>(values).hashCode(), values.hashCode());
     }
 
     @Test

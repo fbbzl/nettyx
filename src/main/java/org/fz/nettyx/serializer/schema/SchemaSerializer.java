@@ -161,13 +161,23 @@ public final class SchemaSerializer implements Serializer
 
     void writeField(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
     {
-        switch (field.kind()) {
-            case SCALAR -> writeScalarValue(field, value, byteOrder, writing);
-            case CHAR -> SchemaFieldHandler.writeCharString(field.length(), (String) value, field.charset(), writing);
-            case BYTES -> SchemaFieldHandler.writeBytes(field.length(), (byte[]) value, writing);
-            case SCHEMA -> writeSchema(referencedSchema(field), (Map<String, Object>) value, writing);
-            case ARRAY -> writeArray(field, value, byteOrder, writing);
-        }
+        writeByKind(field, value, byteOrder, writing);
+    }
+
+    /**
+     * Dispatches on the field kind as a switch expression, so a new {@link SchemaField.Kind} without a write
+     * path fails to compile. The generated accessors call {@link #writeField}, whose void signature is bound
+     * into their bytecode.
+     */
+    private ByteBuf writeByKind(SchemaField field, Object value, ByteOrder byteOrder, ByteBuf writing)
+    {
+        return switch (field.kind()) {
+            case SCALAR -> { writeScalarValue(field, value, byteOrder, writing); yield writing; }
+            case CHAR   -> { SchemaFieldHandler.writeCharString(field.length(), (String) value, field.charset(), writing); yield writing; }
+            case BYTES  -> { SchemaFieldHandler.writeBytes(field.length(), (byte[]) value, writing); yield writing; }
+            case SCHEMA -> { writeSchema(referencedSchema(field), (Map<String, Object>) value, writing); yield writing; }
+            case ARRAY  -> { writeArray(field, value, byteOrder, writing); yield writing; }
+        };
     }
 
     private SchemaDefinition referencedSchema(SchemaField field)

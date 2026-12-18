@@ -7,13 +7,16 @@ import org.fz.nettyx.serializer.schema.type.SchemaType;
 import org.fz.nettyx.serializer.schema.SchemaContext.SchemaTypeRegister;
 import org.junit.Test;
 import org.xml.sax.EntityResolver;
+import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.PrintStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -416,6 +419,32 @@ public class XmlSchemaParserTest {
         StructDefinitionException misplaced = assertThrows(StructDefinitionException.class,
                 () -> parseStruct("<int32_t name='v' struct='Child'/>"));
         assertTrue(misplaced.getMessage().contains("only <ref> can declare [struct]"));
+    }
+
+    @Test
+    public void malformedXmlFailsWithoutWritingToStandardError()
+    {
+        PrintStream original = System.err;
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+        try {
+            System.setErr(new PrintStream(stderr, true, StandardCharsets.UTF_8));
+            StructDefinitionException error = assertThrows(StructDefinitionException.class,
+                    () -> parse("<structs namespace='x'><S></structs>"));
+            assertTrue(error.getCause() instanceof SAXParseException);
+        }
+        finally {
+            System.setErr(original);
+        }
+        assertEquals("", stderr.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void parserErrorsAreRethrownAndWarningsIgnored() throws SAXException
+    {
+        SAXParseException error = new SAXParseException("expected", null, "edge.xml", 3, 7);
+        assertSame(error, assertThrows(SAXParseException.class, () -> XmlSchemaParser.PARSER_ERRORS.error(error)));
+        assertSame(error, assertThrows(SAXParseException.class, () -> XmlSchemaParser.PARSER_ERRORS.fatalError(error)));
+        XmlSchemaParser.PARSER_ERRORS.warning(error);
     }
 
     public static final class LimitedDocumentBuilderFactory extends DocumentBuilderFactory

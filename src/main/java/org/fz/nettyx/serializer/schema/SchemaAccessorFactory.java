@@ -180,44 +180,51 @@ final class SchemaAccessorFactory
         finish(method);
     }
 
-    private void addFieldRead(MethodVisitor method, SchemaField field, ByteOrder order)
+    /**
+     * Emits the read of one field. The dispatch is a switch expression, so a new
+     * {@link SchemaField.Kind} without an emitter fails to compile; every emitter returns the visitor it wrote to.
+     */
+    private MethodVisitor addFieldRead(MethodVisitor method, SchemaField field, ByteOrder order)
     {
-        switch (field.kind()) {
+        return switch (field.kind()) {
             case SCALAR -> addScalarRead(method, field, order);
             case CHAR -> addCharRead(method, field);
             case BYTES -> addBytesRead(method, field);
             case SCHEMA -> addReferenceRead(method, field);
             case ARRAY -> addArrayRead(method, field, order);
-        }
+        };
     }
 
-    private void addScalarRead(MethodVisitor method, SchemaField field, ByteOrder order)
+    private MethodVisitor addScalarRead(MethodVisitor method, SchemaField field, ByteOrder order)
     {
         loadConstant(method, SchemaType.class, field.scalarType());
         method.visitVarInsn(ALOAD, 2);
         loadByteOrder(method, order);
         method.visitMethodInsn(INVOKEINTERFACE, Type.getInternalName(SchemaType.class), "read",
                                descriptor(Object.class, ByteBuf.class, ByteOrder.class), true);
+        return method;
     }
 
-    private void addCharRead(MethodVisitor method, SchemaField field)
+    private MethodVisitor addCharRead(MethodVisitor method, SchemaField field)
     {
         method.visitLdcInsn(field.length());
         loadConstant(method, Charset.class, field.charset());
         method.visitVarInsn(ALOAD, 2);
         method.visitMethodInsn(INVOKESTATIC, FIELD_HANDLER, "readCharString",
                                descriptor(String.class, int.class, Charset.class, ByteBuf.class), false);
+        return method;
     }
 
-    private void addBytesRead(MethodVisitor method, SchemaField field)
+    private MethodVisitor addBytesRead(MethodVisitor method, SchemaField field)
     {
         method.visitLdcInsn(field.length());
         method.visitVarInsn(ALOAD, 2);
         method.visitMethodInsn(INVOKESTATIC, FIELD_HANDLER, "readBytes",
                                descriptor(byte[].class, int.class, ByteBuf.class), false);
+        return method;
     }
 
-    private void addReferenceRead(MethodVisitor method, SchemaField field)
+    private MethodVisitor addReferenceRead(MethodVisitor method, SchemaField field)
     {
         method.visitVarInsn(ALOAD, 1);
         loadConstant(method, SchemaDefinition.class, field.resolvedSchema());
@@ -225,9 +232,10 @@ final class SchemaAccessorFactory
         method.visitVarInsn(ALOAD, 2);
         method.visitMethodInsn(INVOKEVIRTUAL, SERIALIZER, "readSchema",
                                descriptor(Map.class, SchemaDefinition.class, SchemaAccessor.class, ByteBuf.class), false);
+        return method;
     }
 
-    private void addArrayRead(MethodVisitor method, SchemaField field, ByteOrder order)
+    private MethodVisitor addArrayRead(MethodVisitor method, SchemaField field, ByteOrder order)
     {
         method.visitVarInsn(ALOAD, 1);
         loadConstant(method, SchemaField.class, field);
@@ -235,6 +243,7 @@ final class SchemaAccessorFactory
         method.visitVarInsn(ALOAD, 2);
         method.visitMethodInsn(INVOKEVIRTUAL, SERIALIZER, "readArray",
                                descriptor(List.class, SchemaField.class, ByteOrder.class, ByteBuf.class), false);
+        return method;
     }
 
     private void addWrite(List<SchemaField> fields, ByteOrder order)
@@ -256,18 +265,19 @@ final class SchemaAccessorFactory
         finish(method);
     }
 
-    private void addFieldWriteByKind(MethodVisitor method, SchemaField field, ByteOrder order)
+    /** Emits the write of one field with the same compile-time exhaustiveness as {@link #addFieldRead}. */
+    private MethodVisitor addFieldWriteByKind(MethodVisitor method, SchemaField field, ByteOrder order)
     {
-        switch (field.kind()) {
+        return switch (field.kind()) {
             case ARRAY -> addFieldWrite(method, field, order);
             case SCALAR -> addScalar(method, field, order);
             case SCHEMA -> addReference(method, field, order);
             case CHAR -> addChar(method, field);
             case BYTES -> addBytes(method, field);
-        }
+        };
     }
 
-    private void addChar(MethodVisitor method, SchemaField field)
+    private MethodVisitor addChar(MethodVisitor method, SchemaField field)
     {
         method.visitLdcInsn(field.length());
         loadValue(method, String.class);
@@ -275,24 +285,23 @@ final class SchemaAccessorFactory
         method.visitVarInsn(ALOAD, 3);
         method.visitMethodInsn(INVOKESTATIC, FIELD_HANDLER, "writeCharString",
                                descriptor(void.class, int.class, String.class, Charset.class, ByteBuf.class), false);
+        return method;
     }
 
-    private void addBytes(MethodVisitor method, SchemaField field)
+    private MethodVisitor addBytes(MethodVisitor method, SchemaField field)
     {
         method.visitLdcInsn(field.length());
         loadValue(method, byte[].class);
         method.visitVarInsn(ALOAD, 3);
         method.visitMethodInsn(INVOKESTATIC, FIELD_HANDLER, "writeBytes",
                                descriptor(void.class, int.class, byte[].class, ByteBuf.class), false);
+        return method;
     }
 
-    private void addScalar(MethodVisitor method, SchemaField field, ByteOrder order)
+    private MethodVisitor addScalar(MethodVisitor method, SchemaField field, ByteOrder order)
     {
         DirectWrite scalar = DIRECT_WRITES.get(field.scalarType());
-        if (scalar == null) {
-            addFieldWrite(method, field, order);
-            return;
-        }
+        if (scalar == null) return addFieldWrite(method, field, order);
 
         Label fallback = new Label();
         Label done = new Label();
@@ -311,9 +320,10 @@ final class SchemaAccessorFactory
         method.visitLabel(fallback);
         addFieldWrite(method, field, order);
         method.visitLabel(done);
+        return method;
     }
 
-    private void addReference(MethodVisitor method, SchemaField field, ByteOrder order)
+    private MethodVisitor addReference(MethodVisitor method, SchemaField field, ByteOrder order)
     {
         Label missing = new Label();
         Label done = new Label();
@@ -328,9 +338,10 @@ final class SchemaAccessorFactory
         method.visitLabel(missing);
         addFieldWrite(method, field, order);
         method.visitLabel(done);
+        return method;
     }
 
-    private void addFieldWrite(MethodVisitor method, SchemaField field, ByteOrder order)
+    private MethodVisitor addFieldWrite(MethodVisitor method, SchemaField field, ByteOrder order)
     {
         method.visitVarInsn(ALOAD, 1);
         loadConstant(method, SchemaField.class, field);
@@ -339,6 +350,7 @@ final class SchemaAccessorFactory
         method.visitVarInsn(ALOAD, 3);
         method.visitMethodInsn(INVOKEVIRTUAL, SERIALIZER, "writeField",
                                descriptor(void.class, SchemaField.class, Object.class, ByteOrder.class, ByteBuf.class), false);
+        return method;
     }
 
     private static void loadByteOrder(MethodVisitor method, ByteOrder order)

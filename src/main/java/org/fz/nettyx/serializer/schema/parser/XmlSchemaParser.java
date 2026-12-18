@@ -14,7 +14,10 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.xml.sax.EntityResolver;
+import org.xml.sax.ErrorHandler;
 import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -66,6 +69,30 @@ public class XmlSchemaParser
     public static final String DOCTYPE_SYSTEM_ID = "https://github.com/fbbzl/nettyx/dtd/struct-config.dtd";
 
     static final String DTD_RESOURCE = "org/fz/nettyx/serializer/schema/struct-config.dtd";
+
+    /**
+     * Reports every parser error to the caller as an exception. Without an explicit handler the JDK
+     * falls back to one that prints each fatal error to {@code System.err} before the parse fails.
+     */
+    static final ErrorHandler PARSER_ERRORS = new ErrorHandler()
+    {
+        @Override
+        public void warning(SAXParseException warning)
+        {
+        }
+
+        @Override
+        public void error(SAXParseException error) throws SAXException
+        {
+            throw error;
+        }
+
+        @Override
+        public void fatalError(SAXParseException error) throws SAXException
+        {
+            throw error;
+        }
+    };
 
     /**
      * Defines structural and reserved element names.
@@ -123,6 +150,7 @@ public class XmlSchemaParser
 
             DocumentBuilder builder = factory.newDocumentBuilder();
             builder.setEntityResolver(schemaDtdResolver());
+            builder.setErrorHandler(PARSER_ERRORS);
 
             Element root = builder.parse(input).getDocumentElement();
             if (!Tag.SCHEMAS.equals(root.getTagName()) && !Tag.TYPES.equals(root.getTagName()))

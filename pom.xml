@@ -241,13 +241,6 @@
                                 <exclude>org/fz/nettyx/template/tcp/client/SingleChannelClientTemplate*</exclude>
                                 <exclude>org/fz/nettyx/handler/ActionReadTimeoutHandler*</exclude>
                                 <exclude>org/fz/nettyx/handler/ActionWriteTimeoutHandler*</exclude>
-                                <!-- Dynamic schema resolution and malformed binary frame paths need specialized fixtures. -->
-                                <exclude>org/fz/nettyx/serializer/schema/type/BuiltinSchemaScalarType*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/SchemaSerializer*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/SchemaView*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/SchemaContext.class</exclude>
-                                <!-- Javac emits unreachable defaults for exhaustive SchemaField.Kind switches. -->
-                                <exclude>org/fz/nettyx/serializer/schema/SchemaAccessorFactory*</exclude>
                                 <exclude>org/fz/nettyx/codec/EscapeCodec*</exclude>
                                 <exclude>org/fz/nettyx/codec/StartEndFlagFrameCodec*</exclude>
                                 <exclude>org/fz/nettyx/codec/DelimiterBasedFrameCodec*</exclude>
@@ -261,7 +254,6 @@
                                 <exclude>org/fz/nettyx/event/ChannelEvents*</exclude>
                                 <exclude>org/fz/nettyx/listener/ActionChannelFutureListener*</exclude>
                                 <exclude>org/fz/nettyx/util/ChannelState*</exclude>
-                                <exclude>org/fz/nettyx/serializer/schema/SchemaField*</exclude>
                                 <exclude>org/fz/nettyx/util/HexKit*</exclude>
                                 <exclude>org/fz/nettyx/codec/StructCodec*</exclude>
                                 <exclude>org/fz/nettyx/handler/ActionIdleStateHandler*</exclude>

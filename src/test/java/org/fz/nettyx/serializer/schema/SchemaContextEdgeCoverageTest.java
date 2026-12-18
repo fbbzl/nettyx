@@ -38,6 +38,13 @@ public class SchemaContextEdgeCoverageTest
     }
 
     @Test
+    public void rejectsNullLocations()
+    {
+        assertThrows(StructDefinitionException.class, () -> SchemaContext.load((String[]) null));
+        assertThrows(StructDefinitionException.class, () -> SchemaContext.load(new String[]{null}));
+    }
+
+    @Test
     public void loadsXmlSchemaFromClasspath()
     {
         SchemaContext context = SchemaContext.load("classpath:configured/packet.xml");
