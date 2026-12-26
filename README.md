@@ -31,12 +31,12 @@
 <dependency>
     <groupId>io.github.fbbzl</groupId>
     <artifactId>nettyx</artifactId>
-    <version>2.6.40</version>
+    <version>3.6.0</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'io.github.fbbzl:nettyx:2.6.40'
+implementation 'io.github.fbbzl:nettyx:3.6.0'
 ```
 
 ---
