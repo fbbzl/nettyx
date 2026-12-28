@@ -1,5 +1,6 @@
 package org.fz.nettyx.serializer.struct;
 
+import com.google.common.primitives.Primitives;
 import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition;
@@ -655,20 +656,16 @@ public final class StructAccessorFactory {
     }
 
     private static void castOrUnbox(MethodVisitor method, Class<?> type) {
-        if (!type.isPrimitive()) {
-            method.visitTypeInsn(CHECKCAST, Type.getType(type).getInternalName());
-            return;
-        }
-        Primitive primitive = Primitive.of(type);
-        String wrapperInternal = primitive.wrapperType.getInternalName();
-        method.visitTypeInsn(CHECKCAST, wrapperInternal);
-        method.visitMethodInsn(INVOKEVIRTUAL, wrapperInternal, primitive.unboxMethod,
+        String target = Type.getInternalName(Primitives.wrap(type));
+        method.visitTypeInsn(CHECKCAST, target);
+        if (!type.isPrimitive()) return;
+        method.visitMethodInsn(INVOKEVIRTUAL, target, type.getName() + "Value",
                                Type.getMethodDescriptor(Type.getType(type)), false);
     }
 
     private static void box(MethodVisitor method, Class<?> type) {
         if (!type.isPrimitive()) return;
-        Type wrapperType = Primitive.of(type).wrapperType;
+        Type wrapperType = Type.getType(Primitives.wrap(type));
         method.visitMethodInsn(INVOKESTATIC, wrapperType.getInternalName(), "valueOf",
                                Type.getMethodDescriptor(wrapperType, Type.getType(type)), false);
     }
@@ -725,30 +722,5 @@ public final class StructAccessorFactory {
 
     private static String fieldStateName(int index) {
         return "field" + index;
-    }
-
-    /**
-     * Identifies the wrapper class and unboxing method used to generate primitive field access.
-     *
-     * @author fengbinbin
-     * @version 1.0
-     * @since 2026-07-29
-     */
-    private record Primitive(Type wrapperType, String unboxMethod) {
-        private Primitive(Class<?> wrapper, String unboxMethod) {
-            this(Type.getType(wrapper), unboxMethod);
-        }
-
-        static Primitive of(Class<?> type) {
-            if (type == boolean.class) return new Primitive(Boolean.class, "booleanValue");
-            if (type == byte.class) return new Primitive(Byte.class, "byteValue");
-            if (type == char.class) return new Primitive(Character.class, "charValue");
-            if (type == short.class) return new Primitive(Short.class, "shortValue");
-            if (type == int.class) return new Primitive(Integer.class, "intValue");
-            if (type == long.class) return new Primitive(Long.class, "longValue");
-            if (type == float.class) return new Primitive(Float.class, "floatValue");
-            if (type == double.class) return new Primitive(Double.class, "doubleValue");
-            throw new IllegalArgumentException("unsupported primitive type: " + type);
-        }
     }
 }

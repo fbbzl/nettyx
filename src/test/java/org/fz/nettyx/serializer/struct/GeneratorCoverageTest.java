@@ -17,7 +17,6 @@ import org.objectweb.asm.Opcodes;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.nio.ByteOrder;
@@ -168,16 +167,6 @@ public class GeneratorCoverageTest {
         StructAccessorFactory.generate(null);
         StructAccessorFactory.generate(Collections.emptyList());
         StructAccessorFactory.generate(List.of(getStructDefinition(BytecodeCoverageStruct.class)));
-    }
-
-    @Test
-    public void primitiveMappingRejectsVoid() throws Exception {
-        Class<?> primitive = Class.forName(StructAccessorFactory.class.getName() + "$Primitive");
-        Method of = primitive.getDeclaredMethod("of", Class.class);
-        of.setAccessible(true);
-        InvocationTargetException error = assertThrows(InvocationTargetException.class,
-                                                       () -> of.invoke(null, void.class));
-        assertTrue(error.getCause() instanceof IllegalArgumentException);
     }
 
     @Test
