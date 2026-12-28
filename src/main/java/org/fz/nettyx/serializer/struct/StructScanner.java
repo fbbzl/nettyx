@@ -160,10 +160,10 @@ final class StructScanner
 
                 if (isBasic)
                 {
-                    BASIC_CONSTRUCTOR_CACHE.putIfAbsent((Class<? extends Basic<?>>) clazz,
-                                                        lambdaConstructor(clazz, ByteBuf.class, ByteOrder.class));
-
-                    BASIC_SIZE_CACHE.putIfAbsent(clazz, Basic.reflectForSize((Class<? extends Basic<?>>) clazz));
+                    Class<? extends Basic<?>> basicClass = (Class<? extends Basic<?>>) clazz;
+                    BASIC_CONSTRUCTOR_CACHE.computeIfAbsent(basicClass,
+                            type -> lambdaConstructor(type, ByteBuf.class, ByteOrder.class));
+                    BASIC_SIZE_CACHE.computeIfAbsent(basicClass, ignored -> Basic.reflectForSize(basicClass));
                 }
             }
             catch (RuntimeException exception) {

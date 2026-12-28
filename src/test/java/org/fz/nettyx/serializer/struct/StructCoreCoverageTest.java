@@ -248,6 +248,7 @@ public class StructCoreCoverageTest {
         assertFalse(StructField.legalStructField(FieldKinds.class.getDeclaredField("transientValue")));
         assertFalse(StructField.isIgnore(FieldKinds.class.getDeclaredField("normal")));
         assertTrue(StructField.isIgnore(FieldKinds.class.getDeclaredField("ignored")));
+        assertNull(StructContext.getHandlerAnnotation(FieldKinds.class.getDeclaredField("ignored")));
         assertTrue(StructField.isIgnore(FieldKinds.class.getDeclaredField("transientValue")));
 
         BiFunction<ByteBuf, ByteOrder, ?> original = StructContext.BASIC_CONSTRUCTOR_CACHE.get(CInt.class);

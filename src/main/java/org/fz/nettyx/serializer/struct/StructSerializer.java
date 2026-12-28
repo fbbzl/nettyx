@@ -296,7 +296,7 @@ public final class StructSerializer implements Serializer {
         for (int i = 0; i < (flexible ? basicArray.length : length); i++) {
             Basic<?> basic = i < basicArray.length ? basicArray[i] : null;
             if (basic == null || basic.value() == null) writing.writeZero(elementBytesSize);
-            else                                        writeBasic(basic, byteOrder, writing);
+            else                                        basic.write(writing, byteOrder);
         }
     }
 

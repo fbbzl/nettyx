@@ -72,9 +72,7 @@ public @interface ToCharSequence {
                 ByteBuf          reading,
                 ToCharSequence   toCharSequence)
         {
-            String charset = toCharSequence.charset();
-            if (!Charset.isSupported(charset))
-                throw new UnsupportedCharsetException("do not support charset [" + charset + "]");
+            Charset charset = resolveCharset(toCharSequence.charset());
 
             int bufferLength = toCharSequence.bufferLength();
             if (reading.readableBytes() < bufferLength)
@@ -82,7 +80,7 @@ public @interface ToCharSequence {
 
             byte[] bytes = new byte[bufferLength];
             reading.readBytes(bytes);
-            String value = new String(bytes, Charset.forName(charset));
+            String value = new String(bytes, charset);
             return CharMatcher.is('\0').trimTrailingFrom(value);
         }
 
@@ -120,8 +118,15 @@ public @interface ToCharSequence {
                            () -> new TypeJudgmentException("@ToCharSequence field must accept String values, but got [" + fieldType + "]"));
             Throws.ifTrue(annotation.bufferLength() < 0,
                           () -> "char sequence buffer length must not be negative, but got [" + annotation.bufferLength() + "]");
-            if (!Charset.isSupported(annotation.charset())) {
-                throw new UnsupportedCharsetException("do not support charset [" + annotation.charset() + "]");
+            resolveCharset(annotation.charset());
+        }
+
+        private static Charset resolveCharset(String name) {
+            try {
+                return Charset.forName(name);
+            }
+            catch (UnsupportedCharsetException unsupported) {
+                throw new UnsupportedCharsetException("do not support charset [" + name + "]");
             }
         }
     }

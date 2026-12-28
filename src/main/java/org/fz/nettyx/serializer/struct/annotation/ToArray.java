@@ -103,12 +103,13 @@ public @interface ToArray {
         @SuppressWarnings("unchecked")
         public static <T> T[] newArray(Type componentType, int length)
         {
-            return switch (componentType)
+            Class<?> elementClass = switch (componentType)
             {
-                case Class<?>          clazz             -> (T[]) Array.newInstance(clazz, length);
-                case ParameterizedType parameterizedType -> (T[]) Array.newInstance((Class<?>) parameterizedType.getRawType(), length);
-                default                                  -> (T[]) Array.newInstance(Object.class, length);
+                case Class<?>          clazz             -> clazz;
+                case ParameterizedType parameterizedType -> (Class<?>) parameterizedType.getRawType();
+                default                                  -> Object.class;
             };
+            return (T[]) Array.newInstance(elementClass, length);
         }
 
         public static Type getComponentType(Type root, Type type)

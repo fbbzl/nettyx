@@ -38,6 +38,7 @@ public class BasicTest {
         assertEquals(fortyTwo.hashCode(), same.hashCode());
         assertEquals(0, fortyTwo.compareTo(same));
         assertTrue(fortyTwo.compareTo(new CInt(41)) > 0);
+        assertNotEquals(fortyTwo, new CInt(41));
         assertNotEquals(fortyTwo, new CShort(42));
         assertNotEquals(fortyTwo, new CuInt(42L));
         assertNotEquals(fortyTwo, null);

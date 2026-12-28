@@ -65,7 +65,7 @@ public abstract class Basic<V extends Comparable<V>> implements Comparable<Basic
         }
         finally
         {
-            fillingBuf.skipBytes(fillingBuf.readableBytes()).release();
+            fillingBuf.release();
         }
     }
 
@@ -79,26 +79,15 @@ public abstract class Basic<V extends Comparable<V>> implements Comparable<Basic
 
     @Override
     public int hashCode() {
-        V v = value();
-        return v != null ? v.hashCode() : 0;
+        return Objects.hashCode(value());
     }
 
     @Override
     public boolean equals(Object anotherObj) {
-        if (anotherObj == null) return false;
-
-        if (anotherObj instanceof Basic<?> anotherBasic) {
-            if (this.size() != anotherBasic.size()
-                ||
-                this.hasSigned() != anotherBasic.hasSigned()) {
-                return false;
-            }
-
-            V thisVal = value();
-            Object thatVal = anotherBasic.value();
-            return Objects.equals(thisVal, thatVal);
-        }
-        return false;
+        return anotherObj instanceof Basic<?> other
+               && size() == other.size()
+               && hasSigned() == other.hasSigned()
+               && Objects.equals(value(), other.value());
     }
 
     @Override

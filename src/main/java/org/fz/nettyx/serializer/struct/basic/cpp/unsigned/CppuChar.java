@@ -4,7 +4,6 @@ import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.serializer.struct.basic.c.unsigned.CuChar;
 
 import java.nio.ByteOrder;
-import java.util.Objects;
 
 /**
  * this type in Cpp language is unsigned char
@@ -21,11 +20,6 @@ public class CppuChar extends CuChar {
 
     public CppuChar(ByteBuf buf, ByteOrder byteOrder) {
         super(buf, byteOrder);
-    }
-
-    @Override
-    public String toString() {
-        return Objects.toString(value, "");
     }
 
 }

@@ -20,7 +20,6 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -97,12 +96,10 @@ public class StructContext {
 
     static <A extends Annotation> A getHandlerAnnotation(Field field)
     {
-        Iterator<Annotation> iterator =
-                Stream.of(field.getAnnotations())
-                      .filter(annotation -> ANNOTATION_HANDLER_MAPPING_CACHE.containsKey(annotation.annotationType()))
-                      .iterator();
-        // means will use handler to handle this field
-        return iterator.hasNext() ? (A) iterator.next() : null;
+        for (Annotation annotation : field.getAnnotations()) {
+            if (ANNOTATION_HANDLER_MAPPING_CACHE.containsKey(annotation.annotationType())) return (A) annotation;
+        }
+        return null;
     }
 
     public static StructDefinition getStructDefinition(Type type)
@@ -139,11 +136,13 @@ public class StructContext {
             StructField[] fields
     ) {
         public StructDefinition(Class<?> clazz, Field[] fields) {
-            this(clazz,
-                 Stream.of(fields)
-                       .map(f -> new StructField(Struct.Endian.getByteOrder(clazz), f))
-                       .toArray(StructField[]::new)
-                );
+            this(clazz, createFields(Struct.Endian.getByteOrder(clazz), fields));
+        }
+
+        private static StructField[] createFields(ByteOrder byteOrder, Field[] fields) {
+            return Stream.of(fields)
+                         .map(field -> new StructField(byteOrder, field))
+                         .toArray(StructField[]::new);
         }
 
         /**
