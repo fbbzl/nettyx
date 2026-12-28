@@ -12,12 +12,9 @@ import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructFiel
 import org.fz.nettyx.serializer.struct.annotation.Chunk;
 import org.junit.BeforeClass;
 import org.junit.Test;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -69,8 +66,8 @@ public class GeneratorCoverageTest {
     @Test
     public void generatedAccessorUsesCustomChunkHandlers() throws Exception {
         Class<CustomChunkFields> type = CustomChunkFields.class;
-        StructField code = customChunkField("code", "getCode", "setCode");
-        StructField payload = customChunkField("payload", "getPayload", "setPayload");
+        StructField code = customChunkField(type.getDeclaredField("code"), "getCode", "setCode");
+        StructField payload = customChunkField(type.getDeclaredField("payload"), "getPayload", "setPayload");
         StructDefinition definition = new StructDefinition(type, new StructField[]{code, payload});
         StructAccessorFactory.generate(List.of(definition));
         StructAccessor accessor = StructAccessorFactory.get(definition);
@@ -134,8 +131,7 @@ public class GeneratorCoverageTest {
         }
     }
 
-    private static StructField customChunkField(String name, String getter, String setter) throws NoSuchFieldException {
-        Field field = CustomChunkFields.class.getDeclaredField(name);
+    private static StructField customChunkField(Field field, String getter, String setter) {
         return new StructField(ByteOrder.BIG_ENDIAN, field, StructField.typeSupplier(field), getter, setter,
                                field.getAnnotation(Chunk.class), SingleByteChunkHandler<Chunk>::new,
                                StructDefinition.Category.HANDLER);
@@ -170,21 +166,29 @@ public class GeneratorCoverageTest {
     }
 
     @Test
-    public void integerEmitterSupportsValuesBelowMinusOne() throws Exception {
-        Method pushInt = StructAccessorFactory.class.getDeclaredMethod("pushInt", MethodVisitor.class, int.class);
-        pushInt.setAccessible(true);
-        int[] instruction = new int[2];
-        MethodVisitor visitor = new MethodVisitor(Opcodes.ASM9) {
-            @Override
-            public void visitIntInsn(int opcode, int operand) {
-                instruction[0] = opcode;
-                instruction[1] = operand;
-            }
-        };
+    public void generatedAccessorRejectsLongInsteadOfNarrowingItToInt() throws Exception {
+        Class<IntChunkField> type = IntChunkField.class;
+        StructField code = customChunkField(type.getDeclaredField("code"), "getCode", "setCode");
+        StructDefinition definition = new StructDefinition(type, new StructField[]{code});
+        StructAccessorFactory.generate(List.of(definition));
+        StructAccessor accessor = StructAccessorFactory.get(definition);
 
-        pushInt.invoke(null, visitor, -2);
-        assertEquals(Opcodes.BIPUSH, instruction[0]);
-        assertEquals(-2, instruction[1]);
+        ByteBuf input = Unpooled.wrappedBuffer(new byte[]{42});
+        try {
+            assertThrows(ClassCastException.class,
+                         () -> accessor.read(new StructSerializer(type), type, type, input));
+            assertEquals(1, input.readerIndex());
+        }
+        finally {
+            input.release();
+        }
+    }
+
+    @Getter
+    @Setter
+    public static class IntChunkField {
+        @Chunk(length = 1)
+        private int code;
     }
 
     @Getter
@@ -211,6 +215,7 @@ public class GeneratorCoverageTest {
                              Type fieldType, ByteBuf reading, A annotation) {
             byte value = reading.readByte();
             if (fieldType == byte.class) return value;
+            if (fieldType == int.class) return (long) value; // Deliberately return the wrong wrapper.
             return new byte[]{value};
         }
 
