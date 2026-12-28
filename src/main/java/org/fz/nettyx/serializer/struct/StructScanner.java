@@ -70,9 +70,8 @@ final class StructScanner
     Set<Class<?>> classesForScan()
     {
         Set<Class<?>> classes = HashSet.newHashSet(256);
-        String[] packages = ObjectArrays.concat(basePackages, StructContext.class.getPackageName());
-        // Schema and Struct share basic types, even when only model packages are requested.
-        for (String basePackage : ObjectArrays.concat(packages, Basic.class.getPackageName())) {
+        // Scanning the struct package recursively includes the built-in Basic types.
+        for (String basePackage : ObjectArrays.concat(basePackages, StructContext.class.getPackageName())) {
             classes.addAll(ClassScanner.scanAllPackage(basePackage, this::isScannableClass));
         }
 
