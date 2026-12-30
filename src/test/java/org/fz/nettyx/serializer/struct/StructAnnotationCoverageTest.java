@@ -19,9 +19,14 @@ import org.junit.Test;
 import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Type;
+import java.lang.annotation.Retention;
+import java.lang.annotation.Target;
 import java.nio.charset.UnsupportedCharsetException;
+import java.util.Set;
 import java.util.function.Supplier;
 
+import static java.lang.annotation.ElementType.FIELD;
+import static java.lang.annotation.RetentionPolicy.RUNTIME;
 import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
 import static org.junit.Assert.*;
 
@@ -50,6 +55,41 @@ public class StructAnnotationCoverageTest {
 
         assertSame(firstSupplier, secondSupplier);
         assertSame(firstSupplier.get(), secondSupplier.get());
+    }
+
+    @Test
+    public void singletonSupplierIsCreatedDuringScanAndValidatesEachField() throws Exception {
+        synchronized (StructContext.class) {
+            var previousHandlerType = StructContext.ANNOTATION_HANDLER_MAPPING_CACHE.remove(SingletonField.class);
+            var previousSupplier = StructContext.HANDLER_SUPPLIER_CACHE.remove(CountingSingletonHandler.class);
+            try {
+                CountingSingletonHandler.constructions = 0;
+                CountingSingletonHandler.validations = 0;
+                StructScannerTestSupport.invoke("scanHandler", Set.class, Set.of(CountingSingletonHandler.class));
+                assertEquals(1, CountingSingletonHandler.constructions);
+
+                StructScannerTestSupport.invoke("scanHandler", Set.class, Set.of(CountingSingletonHandler.class));
+                assertEquals(1, CountingSingletonHandler.constructions);
+
+                Field first = SingletonFields.class.getDeclaredField("first");
+                Field second = SingletonFields.class.getDeclaredField("second");
+                Supplier<? extends StructFieldHandler> firstSupplier =
+                        StructContext.getHandlerSupplier(first.getAnnotation(SingletonField.class), first);
+                Supplier<? extends StructFieldHandler> secondSupplier =
+                        StructContext.getHandlerSupplier(second.getAnnotation(SingletonField.class), second);
+
+                assertSame(firstSupplier, secondSupplier);
+                assertSame(firstSupplier.get(), secondSupplier.get());
+                assertEquals(1, CountingSingletonHandler.constructions);
+                assertEquals(2, CountingSingletonHandler.validations);
+            }
+            finally {
+                if (previousHandlerType == null) StructContext.ANNOTATION_HANDLER_MAPPING_CACHE.remove(SingletonField.class);
+                else StructContext.ANNOTATION_HANDLER_MAPPING_CACHE.put(SingletonField.class, previousHandlerType);
+                if (previousSupplier == null) StructContext.HANDLER_SUPPLIER_CACHE.remove(CountingSingletonHandler.class);
+                else StructContext.HANDLER_SUPPLIER_CACHE.put(CountingSingletonHandler.class, previousSupplier);
+            }
+        }
     }
 
     @Test
@@ -258,6 +298,46 @@ public class StructAnnotationCoverageTest {
         int wrongType;
         @ToCharSequence(bufferLength = -1)
         String negative;
+    }
+
+    @Retention(RUNTIME)
+    @Target(FIELD)
+    public @interface SingletonField {
+    }
+
+    public static class CountingSingletonHandler implements AnnotatedStructFieldHandler<SingletonField> {
+        static int constructions;
+        static int validations;
+
+        public CountingSingletonHandler() {
+            constructions++;
+        }
+
+        @Override
+        public boolean isSingleton() {
+            return true;
+        }
+
+        @Override
+        public void doValid(SingletonField annotation, Field field) {
+            validations++;
+        }
+
+        @Override
+        public Object doRead(StructSerializer serializer, Type root, Object earlyStruct, StructField field,
+                             Type fieldType, ByteBuf reading, SingletonField annotation) {
+            return null;
+        }
+
+        @Override
+        public void doWrite(StructSerializer serializer, Type root, Object struct, StructField field,
+                            Type fieldType, Object fieldVal, ByteBuf writing, SingletonField annotation) {
+        }
+    }
+
+    private static class SingletonFields {
+        @SingletonField int first;
+        @SingletonField int second;
     }
 
     /**

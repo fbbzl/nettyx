@@ -14,6 +14,7 @@ import java.lang.annotation.Target;
 import java.lang.reflect.Field;
 import java.lang.reflect.Type;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
@@ -76,30 +77,56 @@ public class PrimitiveStructAccessorTest {
     @Test
     public void nonSingletonHandlerIsCreatedForEachSerializationOperation() {
         StructScannerTestSupport.invoke("scanHandler", Set.class, Set.of(StatefulHandler.class));
+        StatefulHandler.validations = 0;
         StructScannerTestSupport.invoke("scanStruct", Set.class, Set.of(StatefulHandlerBean.class));
+        assertEquals(2, StatefulHandler.validations);
+
+        Field firstField;
+        Field secondField;
+        try {
+            firstField = StatefulHandlerBean.class.getDeclaredField("value");
+            secondField = StatefulHandlerBean.class.getDeclaredField("secondValue");
+        }
+        catch (NoSuchFieldException exception) {
+            throw new AssertionError(exception);
+        }
+        Supplier<? extends StructFieldHandler> firstSupplier =
+                StructContext.getHandlerSupplier(firstField.getAnnotation(StatefulField.class), firstField);
+        Supplier<? extends StructFieldHandler> secondSupplier =
+                StructContext.getHandlerSupplier(secondField.getAnnotation(StatefulField.class), secondField);
+        assertSame(firstSupplier, secondSupplier);
+        assertNotSame(firstSupplier.get(), firstSupplier.get());
+        assertNotSame(firstSupplier.get(), secondSupplier.get());
+        assertEquals(4, StatefulHandler.validations);
+
         StatefulHandler.readOperations = 0;
         StatefulHandler.writeOperations = 0;
 
-        ByteBuf firstInput = Unpooled.wrappedBuffer(new byte[]{7});
-        ByteBuf secondInput = Unpooled.wrappedBuffer(new byte[]{7});
+        ByteBuf firstInput = Unpooled.wrappedBuffer(new byte[]{7, 9});
+        ByteBuf secondInput = Unpooled.wrappedBuffer(new byte[]{7, 9});
         try {
             StatefulHandlerBean first = toStruct(StatefulHandlerBean.class, firstInput);
             StatefulHandlerBean second = toStruct(StatefulHandlerBean.class, secondInput);
 
             assertEquals(8, first.getValue());
             assertEquals(8, second.getValue());
-            assertEquals(2, StatefulHandler.readOperations);
+            assertEquals(10, first.getSecondValue());
+            assertEquals(10, second.getSecondValue());
+            assertEquals(4, StatefulHandler.readOperations);
 
             ByteBuf firstOutput = Unpooled.buffer();
             ByteBuf secondOutput = Unpooled.buffer();
             try {
                 StatefulHandlerBean value = new StatefulHandlerBean();
                 value.setValue(8);
+                value.setSecondValue(10);
                 toByteBuf(value, firstOutput);
                 toByteBuf(value, secondOutput);
                 assertEquals(7, firstOutput.readUnsignedByte());
+                assertEquals(9, firstOutput.readUnsignedByte());
                 assertEquals(7, secondOutput.readUnsignedByte());
-                assertEquals(2, StatefulHandler.writeOperations);
+                assertEquals(9, secondOutput.readUnsignedByte());
+                assertEquals(4, StatefulHandler.writeOperations);
             }
             finally {
                 firstOutput.release();
@@ -134,6 +161,7 @@ public class PrimitiveStructAccessorTest {
     public static class StatefulHandler implements AnnotatedStructFieldHandler<StatefulField> {
         private static int readOperations;
         private static int writeOperations;
+        private static int validations;
         private int readCount;
         private int writeCount;
 
@@ -143,7 +171,9 @@ public class PrimitiveStructAccessorTest {
         }
 
         @Override
-        public void doValid(StatefulField annotation, Field field) {}
+        public void doValid(StatefulField annotation, Field field) {
+            validations++;
+        }
 
         @Override
         public Object doRead(StructSerializer serializer, Type root, Object earlyStruct, StructField field,
@@ -172,8 +202,12 @@ public class PrimitiveStructAccessorTest {
     public static class StatefulHandlerBean {
         @StatefulField
         private int value;
+        @StatefulField
+        private int secondValue;
 
         public int getValue() { return value; }
         public void setValue(int value) { this.value = value; }
+        public int getSecondValue() { return secondValue; }
+        public void setSecondValue(int value) { this.secondValue = value; }
     }
 }

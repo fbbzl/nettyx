@@ -3,6 +3,7 @@ package org.fz.nettyx.serializer.struct;
 import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 
 /**
@@ -15,7 +16,14 @@ import java.lang.reflect.Type;
 public interface StructFieldHandler {
 
     /**
-     * @return whether the same instance can be reused for all accesses to this field
+     * Determines the lifetime of handlers created for this handler class.
+     * The scanner calls this once on a fresh instance before validating any fields. If this method returns
+     * {@code true}, that instance is shared by every field using the handler class and may be called concurrently.
+     * Such handlers must not retain field-specific state, including state from {@link AnnotatedStructFieldHandler#doValid(Annotation, java.lang.reflect.Field)}.
+     * If this method returns {@code false}, the probe instance is discarded and the cached supplier creates a new
+     * instance for each access.
+     *
+     * @return whether one instance is shared across all fields using this handler class
      */
     boolean isSingleton();
 

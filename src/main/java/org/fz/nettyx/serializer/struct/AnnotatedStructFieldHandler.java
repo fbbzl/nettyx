@@ -14,6 +14,10 @@ import java.lang.reflect.Type;
  */
 public interface AnnotatedStructFieldHandler<A extends Annotation> extends StructFieldHandler {
 
+    /**
+     * Validates one annotated field during scanning. A singleton handler may receive calls for multiple fields,
+     * so implementations must not keep field-specific state here.
+     */
     void doValid(A annotation, Field field);
 
     Object doRead(
