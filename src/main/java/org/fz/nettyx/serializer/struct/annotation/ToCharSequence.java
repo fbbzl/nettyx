@@ -5,7 +5,7 @@ import io.netty.buffer.ByteBuf;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.struct.StructFieldHandler;
+import org.fz.nettyx.serializer.struct.AnnotatedStructFieldHandler;
 import org.fz.nettyx.serializer.struct.StructSerializer;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 
@@ -55,7 +55,7 @@ public @interface ToCharSequence {
      * @version 1.0
      * @since 2024-02-23
      */
-    class ToStringHandler implements StructFieldHandler<ToCharSequence> {
+    class ToStringHandler implements AnnotatedStructFieldHandler<ToCharSequence> {
         @Override
         public boolean isSingleton()
         {

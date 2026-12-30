@@ -21,10 +21,7 @@ final class SchemaFieldHandler
         if (byteBuf.readableBytes() < length)
             throw new TooLessBytesException(length, byteBuf.readableBytes());
 
-        int readerIndex = byteBuf.readerIndex();
-        String value = byteBuf.toString(readerIndex, length, charset);
-        byteBuf.skipBytes(length);
-        return value;
+        return byteBuf.readString(length, charset);
     }
 
     static byte[] readBytes(int length, ByteBuf byteBuf)

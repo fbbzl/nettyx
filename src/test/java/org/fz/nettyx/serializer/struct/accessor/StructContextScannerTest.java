@@ -65,11 +65,6 @@ public class StructContextScannerTest {
         assertEquals(Integer.BYTES, StructContext.getBasicSize(CInt.class));
     }
 
-    @Test
-    public void constructionDoesNotCallContextSubclassScanningMethods() {
-        assertNotNull(new CallbackContext());
-    }
-
     private static Class<?> scannerClass() throws ClassNotFoundException {
         return Class.forName(StructContext.class.getPackageName() + ".StructScanner");
     }
@@ -84,31 +79,6 @@ public class StructContextScannerTest {
         Field packages = scannerClass().getDeclaredField("basePackages");
         packages.setAccessible(true);
         return (String[]) packages.get(scanner);
-    }
-
-    /**
-     * Fails if the scanner calls package lookup, scanning, or class discovery on the context.
-     *
-     * @author fengbinbin
-     * @version 1.0
-     * @since 2026-11-11
-     */
-    private static final class CallbackContext extends StructContext {
-        private CallbackContext() {
-            super("package.that.does.not.exist");
-        }
-
-        public String[] getBasePackages() {
-            throw new AssertionError("context package callback");
-        }
-
-        protected void scan() {
-            throw new AssertionError("context scan callback");
-        }
-
-        protected Set<Class<?>> classesForScan() {
-            throw new AssertionError("context discovery callback");
-        }
     }
 
     /**

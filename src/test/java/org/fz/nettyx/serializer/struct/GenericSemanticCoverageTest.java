@@ -34,7 +34,7 @@ public class GenericSemanticCoverageTest {
     @BeforeClass
     public static void scanGenericModels() {
         new StructContext("org.fz.nettyx.beanmodel.generic", "org.fz.nettyx.beanmodel.valid",
-                          "org.fz.nettyx.codec.model");
+                           "org.fz.nettyx.codec.model");
     }
 
     @Test

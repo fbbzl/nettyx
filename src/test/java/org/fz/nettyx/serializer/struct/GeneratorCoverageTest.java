@@ -209,7 +209,15 @@ public class GeneratorCoverageTest {
     }
 
     // Keeping the annotation type generic prevents the scanner from registering this test handler.
-    private static final class SingleByteChunkHandler<A extends Annotation> implements StructFieldHandler<A> {
+    private static final class SingleByteChunkHandler<A extends Annotation> implements AnnotatedStructFieldHandler<A> {
+        @Override
+        public boolean isSingleton() {
+            return false;
+        }
+
+        @Override
+        public void doValid(A annotation, Field field) {}
+
         @Override
         public Object doRead(StructSerializer serializer, Type root, Object struct, StructField field,
                              Type fieldType, ByteBuf reading, A annotation) {

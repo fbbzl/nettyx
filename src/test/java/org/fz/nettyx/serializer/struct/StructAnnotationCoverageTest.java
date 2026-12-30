@@ -20,6 +20,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Type;
 import java.nio.charset.UnsupportedCharsetException;
+import java.util.function.Supplier;
 
 import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
 import static org.junit.Assert.*;
@@ -36,6 +37,19 @@ public class StructAnnotationCoverageTest {
     @BeforeClass
     public static void scanModels() {
         new StructContext("org.fz.nettyx.beanmodel.valid");
+    }
+
+    @Test
+    public void singletonHandlerSupplierIsSharedAcrossFields() throws Exception {
+        Field first = StringFields.class.getDeclaredField("valid");
+        Field second = StringFields.class.getDeclaredField("second");
+        Supplier<? extends StructFieldHandler> firstSupplier =
+                StructContext.getHandlerSupplier(first.getAnnotation(ToCharSequence.class), first);
+        Supplier<? extends StructFieldHandler> secondSupplier =
+                StructContext.getHandlerSupplier(second.getAnnotation(ToCharSequence.class), second);
+
+        assertSame(firstSupplier, secondSupplier);
+        assertSame(firstSupplier.get(), secondSupplier.get());
     }
 
     @Test
@@ -236,6 +250,8 @@ public class StructAnnotationCoverageTest {
     private static class StringFields {
         @ToCharSequence(bufferLength = 4, charset = "US-ASCII")
         String valid;
+        @ToCharSequence(bufferLength = 8)
+        String second;
         @ToCharSequence(bufferLength = 1, charset = "definitely-not-a-charset")
         String badCharset;
         @ToCharSequence(bufferLength = 1)

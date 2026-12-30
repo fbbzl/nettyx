@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.exception.TypeJudgmentException;
-import org.fz.nettyx.serializer.struct.StructFieldHandler;
+import org.fz.nettyx.serializer.struct.AnnotatedStructFieldHandler;
 import org.fz.nettyx.serializer.struct.StructSerializer;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 
@@ -41,7 +41,7 @@ public @interface Chunk {
      * @version 1.0
      * @since 2025-05-11
      */
-    class ChunkHandler implements StructFieldHandler<Chunk> {
+    class ChunkHandler implements AnnotatedStructFieldHandler<Chunk> {
 
         @Override
         public boolean isSingleton() {

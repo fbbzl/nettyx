@@ -479,7 +479,7 @@ public class XmlSchemaParser
 
             if (string || "bytes".equals(type)) {
                 if (length == null) throw definitionError(type + " field must declare [length]", name, source);
-                int byteLength = parseLength(length, name, source);
+                int byteLength = parsePositiveLength(Attributes.LENGTH, length, name, source);
                 return string ? SchemaField.charField(name, byteLength, parseCharset(charset, name, source))
                               : SchemaField.bytesField(name, byteLength);
             }
@@ -515,7 +515,13 @@ public class XmlSchemaParser
             }
         }
 
-        private int parseLength(String length, String fieldName, FieldSource source)
+        private Integer parseArrayLength(String length, String fieldName, FieldSource source)
+        {
+            if ("*".equals(length)) return null;
+            return parsePositiveLength(Attributes.ARRAY_LENGTH, length, fieldName, source);
+        }
+
+        private int parsePositiveLength(String attribute, String length, String fieldName, FieldSource source)
         {
             try {
                 int value = Integer.parseInt(length);
@@ -523,22 +529,8 @@ public class XmlSchemaParser
                 return value;
             }
             catch (NumberFormatException formatError) {
-                throw definitionError("invalid [length] value [" + length + "]", fieldName, source);
-            }
-        }
-
-        private Integer parseArrayLength(String length, String fieldName, FieldSource source)
-        {
-            if ("*".equals(length)) return null;
-
-            try {
-                int value = Integer.parseInt(length);
-                if (value <= 0) throw new NumberFormatException("array length must be positive");
-                return value;
-            }
-            catch (NumberFormatException formatError) {
-                throw definitionError(
-                        "invalid [array-length] value [" + length + "], use a positive integer or *", fieldName, source);
+                String hint = Attributes.ARRAY_LENGTH.equals(attribute) ? ", use a positive integer or *" : "";
+                throw definitionError("invalid [" + attribute + "] value [" + length + "]" + hint, fieldName, source);
             }
         }
 

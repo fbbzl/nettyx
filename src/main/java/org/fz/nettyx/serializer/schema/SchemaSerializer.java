@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.RandomAccess;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Serializes values and reads binary data into a {@link Map} using a schema.
@@ -38,12 +37,38 @@ public final class SchemaSerializer implements Serializer
     SchemaContext    context;
     SchemaDefinition root;
     SchemaAccessor   accessor;
+    int[]            fieldOffsets;
 
     SchemaSerializer(SchemaContext context, String schemaName)
     {
-        this.context = context;
-        this.root    = context.require(schemaName);
-        this.accessor = SchemaAccessorFactory.create(root);
+        this.context      = context;
+        this.root         = context.require(schemaName);
+        this.accessor     = SchemaAccessorFactory.create(root);
+        this.fieldOffsets = computeFieldOffsets();
+    }
+
+    private int[] computeFieldOffsets()
+    {
+        if (context.fixedSizeOf(root) < 0) return null;
+
+        List<SchemaField> fields = root.fields();
+        // The final offset is the frame length, including for an empty schema.
+        int[] offsets = new int[fields.size() + 1];
+        for (int i = 0; i < fields.size(); i++)
+            offsets[i + 1] = offsets[i] + context.fixedFieldSizeOf(fields.get(i));
+        return offsets;
+    }
+
+    int viewByteLength()
+    {
+        if (fieldOffsets == null)
+            throw new SerializeException("zero-copy view only supports fixed-length struct: [" + root.fqName() + "]");
+        return fieldOffsets[fieldOffsets.length - 1];
+    }
+
+    int fieldOffset(int index)
+    {
+        return fieldOffsets[index];
     }
 
     public SchemaDefinition getSchema()
@@ -71,14 +96,11 @@ public final class SchemaSerializer implements Serializer
     {
         Objects.requireNonNull(source, "source");
 
-        int byteLength = context.fixedSizeOf(root);
-        if (byteLength < 0)
-            throw new SerializeException("zero-copy view only supports fixed-length struct: [" + root.fqName() + "]");
-        if (source.readableBytes() < byteLength)
-            throw new TooLessBytesException(byteLength, source.readableBytes());
+        SchemaView view = new SchemaView(this, source);
+        if (source.readableBytes() < view.byteLength())
+            throw new TooLessBytesException(view.byteLength(), source.readableBytes());
 
-        SchemaView view = new SchemaView(this, context, source, source.readerIndex(), byteLength);
-        source.skipBytes(byteLength);
+        source.skipBytes(view.byteLength());
         return view;
     }
 
@@ -243,32 +265,32 @@ public final class SchemaSerializer implements Serializer
     private static final class DecodedFields extends AbstractMap<String, Object>
     {
         private final SchemaDefinition schema;
-        private final AtomicReference<Object> storage;
+        private volatile Object storage;
 
         private DecodedFields(SchemaDefinition schema, Object[] values)
         {
             this.schema = schema;
-            this.storage = new AtomicReference<>(values);
+            this.storage = values;
         }
 
         @Override
         public int size()
         {
-            Object current = storage.get();
+            Object current = storage;
             return current instanceof Object[] values ? values.length : ((Map<?, ?>) current).size();
         }
 
         @Override
         public boolean containsKey(Object key)
         {
-            Object current = storage.get();
+            Object current = storage;
             return current instanceof Object[] ? indexOf(key) != null : ((Map<?, ?>) current).containsKey(key);
         }
 
         @Override
         public Object get(Object key)
         {
-            Object current = storage.get();
+            Object current = storage;
             if (!(current instanceof Object[] values)) return ((Map<?, ?>) current).get(key);
             Integer index = indexOf(key);
             return index == null ? null : values[index];
@@ -298,18 +320,6 @@ public final class SchemaSerializer implements Serializer
             return mutableMap().entrySet();
         }
 
-        @Override
-        public boolean equals(Object other)
-        {
-            return super.equals(other);
-        }
-
-        @Override
-        public int hashCode()
-        {
-            return super.hashCode();
-        }
-
         private Integer indexOf(Object key)
         {
             return key == null || key instanceof String ? schema.fieldIndex((String) key) : null;
@@ -317,13 +327,13 @@ public final class SchemaSerializer implements Serializer
 
         private synchronized Map<String, Object> mutableMap()
         {
-            Object current = storage.get();
+            Object current = storage;
             if (!(current instanceof Object[] values)) return (Map<String, Object>) current;
 
             Map<String, Object> map = LinkedHashMap.newLinkedHashMap(values.length);
             for (int i = 0; i < values.length; i++)
                 map.put(schema.fieldName(i), values[i]);
-            storage.set(map);
+            storage = map;
             return map;
         }
     }

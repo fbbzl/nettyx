@@ -181,6 +181,7 @@ public class SchemaViewTest
         ByteBuf shortSource = Unpooled.wrappedBuffer(new byte[MESSAGE_LENGTH - 1]);
         try {
             assertThrows(TooLessBytesException.class, () -> serializer.view(shortSource));
+            assertEquals(0, shortSource.readerIndex());
         }
         finally {
             shortSource.release();
@@ -326,7 +327,7 @@ public class SchemaViewTest
         ByteBuf source = Unpooled.buffer(2);
         try {
             assertThrows(SerializeException.class,
-                         () -> new SchemaView(flexibleSerializer, configured, source, 0, 2));
+                         () -> new SchemaView(flexibleSerializer, source));
         }
         finally {
             source.release();

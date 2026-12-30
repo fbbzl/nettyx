@@ -11,6 +11,7 @@ import org.junit.Test;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
+import java.lang.reflect.Field;
 import java.lang.reflect.Type;
 import java.util.Set;
 
@@ -130,11 +131,19 @@ public class PrimitiveStructAccessorTest {
      * @version 1.0
      * @since 2026-11-14
      */
-    public static class StatefulHandler implements StructFieldHandler<StatefulField> {
+    public static class StatefulHandler implements AnnotatedStructFieldHandler<StatefulField> {
         private static int readOperations;
         private static int writeOperations;
         private int readCount;
         private int writeCount;
+
+        @Override
+        public boolean isSingleton() {
+            return false;
+        }
+
+        @Override
+        public void doValid(StatefulField annotation, Field field) {}
 
         @Override
         public Object doRead(StructSerializer serializer, Type root, Object earlyStruct, StructField field,

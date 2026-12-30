@@ -1,10 +1,11 @@
 package org.fz.nettyx.beanmodel.primitive;
 
 import io.netty.buffer.ByteBuf;
-import org.fz.nettyx.serializer.struct.StructFieldHandler;
+import org.fz.nettyx.serializer.struct.AnnotatedStructFieldHandler;
 import org.fz.nettyx.serializer.struct.StructSerializer;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Type;
 
 /**
@@ -14,7 +15,15 @@ import java.lang.reflect.Type;
  * @version 1.0
  * @since 2026-07-29
  */
-public class PrimitiveFieldHandler implements StructFieldHandler<PrimitiveField> {
+public class PrimitiveFieldHandler implements AnnotatedStructFieldHandler<PrimitiveField> {
+
+    @Override
+    public boolean isSingleton() {
+        return false;
+    }
+
+    @Override
+    public void doValid(PrimitiveField annotation, Field field) {}
 
     @Override
     public Object doRead(

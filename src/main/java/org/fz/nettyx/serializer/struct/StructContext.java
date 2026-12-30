@@ -2,11 +2,14 @@ package org.fz.nettyx.serializer.struct;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.PropDesc;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ReflectUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.util.internal.logging.InternalLogger;
 import io.netty.util.internal.logging.InternalLoggerFactory;
 import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import lombok.experimental.FieldDefaults;
@@ -19,8 +22,6 @@ import org.fz.nettyx.serializer.struct.basic.Basic;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
@@ -29,23 +30,25 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static org.fz.erwin.lambda.LambdaMetas.lambdaConstructor;
-import static org.fz.nettyx.serializer.struct.StructFieldHandler.DEFAULT_STRUCT_FIELD_HANDLER;
 
 /**
- * Initializes struct metadata in registration caches shared by all contexts.
+ * Initializes and provides access to shared struct metadata.
  *
  * @author fengbinbin
  * @version 1.0
  * @since 2021 /10/22 13:18
  */
 @SuppressWarnings("all")
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class StructContext {
 
     static final Map<Type, Integer>                                                BASIC_SIZE_CACHE          = new ConcurrentHashMap<>(64);
     static final Map<Class<? extends Basic<?>>, BiFunction<ByteBuf, ByteOrder, ?>> BASIC_CONSTRUCTOR_CACHE   = new ConcurrentHashMap<>(64);
     static final Map<Class<?>, StructRegistration>                                 STRUCT_REGISTRATION_CACHE = new ConcurrentHashMap<>(256);
 
-    static final Map<Class<? extends Annotation>, Class<? extends StructFieldHandler<? extends Annotation>>> ANNOTATION_HANDLER_MAPPING_CACHE = new ConcurrentHashMap<>(32);
+    static final Map<Class<? extends Annotation>, Class<? extends AnnotatedStructFieldHandler<?>>> ANNOTATION_HANDLER_MAPPING_CACHE = new ConcurrentHashMap<>(32);
+    static final Map<Class<? extends AnnotatedStructFieldHandler<?>>,
+                     Supplier<? extends AnnotatedStructFieldHandler<?>>> HANDLER_SUPPLIER_CACHE = new ConcurrentHashMap<>(32);
 
     static final InternalLogger log = InternalLoggerFactory.getInstance(StructContext.class);
 
@@ -75,23 +78,24 @@ public class StructContext {
         return StructTypeResolver.resolveType(root, type);
     }
 
-    static <A extends Annotation, H extends StructFieldHandler<A>> Supplier<H> getHandlerSupplier(
-            A handlerAnnotation,
-            Field field)
+    static <A extends Annotation> Supplier<? extends StructFieldHandler> getHandlerSupplier(A annotation, Field field)
     {
-        if (handlerAnnotation != null)
-        {
-            Supplier<H> handlerSupplier =
-                    (Supplier<H>) lambdaConstructor(ANNOTATION_HANDLER_MAPPING_CACHE.get(handlerAnnotation.annotationType()));
+        if (annotation == null) return null;
 
-            StructFieldHandler handler = (StructFieldHandler) handlerSupplier.get();
-            handler.doValid(handlerAnnotation, field);
+        Class<? extends AnnotatedStructFieldHandler<?>> handlerType =
+                ANNOTATION_HANDLER_MAPPING_CACHE.get(annotation.annotationType());
+        Supplier<? extends AnnotatedStructFieldHandler<?>> supplier = HANDLER_SUPPLIER_CACHE.get(handlerType);
+        AnnotatedStructFieldHandler<A> handler = (AnnotatedStructFieldHandler<A>) supplier.get();
+        handler.doValid(annotation, field);
+        return supplier;
+    }
 
-            // if is singleton, return singleton instance
-            return handler.isSingleton() ? () -> (H) handler : (Supplier<H>) handlerSupplier;
-        }
-
-        return () -> (H) DEFAULT_STRUCT_FIELD_HANDLER;
+    static Supplier<? extends AnnotatedStructFieldHandler<?>> createHandlerSupplier(
+            Class<? extends AnnotatedStructFieldHandler<?>> handlerType)
+    {
+        Supplier<? extends AnnotatedStructFieldHandler<?>> constructor = lambdaConstructor(handlerType);
+        AnnotatedStructFieldHandler<?> handler = constructor.get();
+        return handler.isSingleton() ? () -> handler : constructor;
     }
 
     static <A extends Annotation> A getHandlerAnnotation(Field field)
@@ -146,7 +150,7 @@ public class StructContext {
         }
 
         /**
-         * Distinguishes basic fields, nested struct fields, and fields with a custom handler.
+         * Distinguishes direct basic and struct access from fields dispatched at runtime.
          *
          * @author fengbinbin
          * @version 1.0
@@ -172,13 +176,8 @@ public class StructContext {
             /** Returns the serializable fields in wire order, with subclass fields first. */
             public static Field[] fieldsOf(Class<?> type)
             {
-                List<Field> fields = new ArrayList<>();
-                for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-                    for (Field field : current.getDeclaredFields()) {
-                        if (legalStructField(field)) fields.add(field);
-                    }
-                }
-                return fields.toArray(Field[]::new);
+                if (type == null) return new Field[0];
+                return ArrayUtil.filter(ReflectUtil.getFieldsDirectly(type, true), StructField::legalStructField);
             }
 
             public static boolean legalStructField(Field field)
@@ -199,7 +198,7 @@ public class StructContext {
             Annotation          annotation;
 
             @Getter(AccessLevel.NONE)
-            Supplier<? extends StructFieldHandler<? extends Annotation>> handleSupplier;
+            Supplier<? extends StructFieldHandler> handleSupplier;
 
             StructDefinition.Category category;
 
@@ -249,8 +248,9 @@ public class StructContext {
                 return (A) annotation;
             }
 
-            public <A extends Annotation, H extends StructFieldHandler<A>> H handler() {
-                return (H) handleSupplier.get();
+            /** Returns the bound handler, or null for fields using the built-in encoding. */
+            public StructFieldHandler handler() {
+                return handleSupplier == null ? null : handleSupplier.get();
             }
 
             private static PropDesc validateProperty(Field field)

@@ -5,7 +5,7 @@ import org.fz.erwin.exception.Throws;
 import org.fz.nettyx.exception.StructFieldHandlerException;
 import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructContext;
-import org.fz.nettyx.serializer.struct.StructFieldHandler;
+import org.fz.nettyx.serializer.struct.AnnotatedStructFieldHandler;
 import org.fz.nettyx.serializer.struct.StructSerializer;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 
@@ -49,7 +49,7 @@ public @interface ToArray {
      * @version 1.0
      * @since 2024-01-07
      */
-    class ToArrayHandler implements StructFieldHandler<ToArray> {
+    class ToArrayHandler implements AnnotatedStructFieldHandler<ToArray> {
 
         @Override
         public boolean isSingleton()

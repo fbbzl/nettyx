@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static java.lang.constant.ConstantDescs.INIT_NAME;
 import static org.objectweb.asm.Opcodes.*;
@@ -42,8 +41,7 @@ import static org.objectweb.asm.commons.GeneratorAdapter.NE;
  */
 public final class StructAccessorFactory {
 
-    private static final AtomicReference<Map<Class<?>, StructAccessor>> STRUCT_ACCESSOR_CACHE =
-            new AtomicReference<>(Map.of());
+    private static volatile Map<Class<?>, StructAccessor> accessorsByType = Map.of();
 
     private static final Type OBJECT         = Type.getType(Object.class);
     private static final Type OBJECT_ARRAY   = Type.getType(Object[].class);
@@ -102,7 +100,7 @@ public final class StructAccessorFactory {
     private final int value;
 
     public static StructAccessor get(StructDefinition definition) {
-        StructAccessor accessor = STRUCT_ACCESSOR_CACHE.get().get(definition.type());
+        StructAccessor accessor = accessorsByType.get(definition.type());
         if (accessor == null) {
             throw new IllegalStateException("struct accessor not generated for type: " + definition.type());
         }
@@ -112,7 +110,7 @@ public final class StructAccessorFactory {
     static synchronized void generate(Collection<StructDefinition> definitions) {
         if (definitions == null || definitions.isEmpty()) return;
 
-        Map<Class<?>, StructAccessor> accessors = new HashMap<>(STRUCT_ACCESSOR_CACHE.get());
+        Map<Class<?>, StructAccessor> accessors = new HashMap<>(accessorsByType);
         int cachedSize = accessors.size();
         for (StructDefinition definition : definitions) {
             if (!accessors.containsKey(definition.type())) {
@@ -120,7 +118,7 @@ public final class StructAccessorFactory {
             }
         }
         if (accessors.size() != cachedSize) {
-            STRUCT_ACCESSOR_CACHE.set(Map.copyOf(accessors));
+            accessorsByType = Map.copyOf(accessors);
         }
     }
 
@@ -209,22 +207,19 @@ public final class StructAccessorFactory {
     private void addBasic(StructField field, Type type) {
         newBasic(type, field.byteOrder());
 
-        Label notNull  = write.newLabel();
         Label hasValue = write.newLabel();
         Label zero     = write.newLabel();
         Label end      = write.newLabel();
 
-        write.loadLocal(value);
-        write.ifNonNull(notNull);
+        // A missing field uses its declared width; a present Basic owns its width.
         write.loadArg(WRITE_BUF_ARG);
         write.push(StructContext.getBasicSize(field.wrapped().getType()));
-        write.goTo(zero);
-
-        write.mark(notNull);
+        write.loadLocal(value);
+        write.ifNull(zero);
+        write.pop();
         write.loadLocal(value);
         write.invokeVirtual(BASIC, method("value", Type.getType(Comparable.class)));
         write.ifNonNull(hasValue);
-        write.loadArg(WRITE_BUF_ARG);
         write.loadLocal(value);
         write.invokeVirtual(BASIC, SIZE);
 
@@ -235,7 +230,7 @@ public final class StructAccessorFactory {
 
         write.mark(hasValue);
         write.loadLocal(value);
-        write.loadArg(WRITE_BUF_ARG);
+        write.swap();
         loadByteOrder(write, field.byteOrder());
         write.invokeVirtual(BASIC, method("write", VOID_TYPE, BYTE_BUF, BYTE_ORDER));
         write.mark(end);

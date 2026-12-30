@@ -31,6 +31,7 @@ import static org.fz.erwin.lambda.LambdaMetas.lambdaConstructor;
 import static org.fz.nettyx.serializer.struct.StructContext.ANNOTATION_HANDLER_MAPPING_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.BASIC_CONSTRUCTOR_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.BASIC_SIZE_CACHE;
+import static org.fz.nettyx.serializer.struct.StructContext.HANDLER_SUPPLIER_CACHE;
 import static org.fz.nettyx.serializer.struct.StructContext.STRUCT_REGISTRATION_CACHE;
 
 /**
@@ -57,7 +58,7 @@ final class StructScanner
 
     void scan()
     {
-        // Contexts share registration caches, so scans must not interleave.
+        // Scans update shared registration caches and must not interleave.
         synchronized (StructContext.class) {
             Set<Class<?>> classes = classesForScan();
             // Field metadata requires handlers and basic types to be registered first.
@@ -90,14 +91,15 @@ final class StructScanner
     private void scanHandler(Set<Class<?>> classes)
     {
         for (Class<?> clazz : classes) {
-            boolean isFieldHandler = StructFieldHandler.class.isAssignableFrom(clazz);
-
-            if (isFieldHandler) {
-                Class<? extends Annotation> annotationType = getTargetAnnotationType(clazz);
-                if (annotationType != null) {
-                    ANNOTATION_HANDLER_MAPPING_CACHE.putIfAbsent(annotationType,
-                                                                 (Class<? extends StructFieldHandler<? extends Annotation>>) clazz);
-                }
+            Class<? extends Annotation> annotationType = getTargetAnnotationType(clazz);
+            if (annotationType != null) {
+                Class<? extends AnnotatedStructFieldHandler<?>> handlerType =
+                        (Class<? extends AnnotatedStructFieldHandler<?>>) clazz;
+                Class<? extends AnnotatedStructFieldHandler<?>> registeredType =
+                        ANNOTATION_HANDLER_MAPPING_CACHE.putIfAbsent(annotationType, handlerType);
+                Class<? extends AnnotatedStructFieldHandler<?>> selectedType =
+                        registeredType == null ? handlerType : registeredType;
+                HANDLER_SUPPLIER_CACHE.computeIfAbsent(selectedType, StructContext::createHandlerSupplier);
             }
         }
     }
@@ -173,9 +175,9 @@ final class StructScanner
 
     private <A extends Annotation> Class<A> getTargetAnnotationType(Class<?> clazz)
     {
-        if (!ClassUtil.isNormalClass(clazz)) return null;
+        if (!AnnotatedStructFieldHandler.class.isAssignableFrom(clazz) || !ClassUtil.isNormalClass(clazz)) return null;
 
-        Type annotationType = TypeToken.of(clazz).resolveType(StructFieldHandler.class.getTypeParameters()[0]).getType();
+        Type annotationType = TypeToken.of(clazz).resolveType(AnnotatedStructFieldHandler.class.getTypeParameters()[0]).getType();
         return annotationType instanceof Class<?> annotationClass ? (Class<A>) annotationClass : null;
     }
 }

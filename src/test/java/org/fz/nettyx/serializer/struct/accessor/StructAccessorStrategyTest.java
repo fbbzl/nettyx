@@ -58,6 +58,36 @@ public class StructAccessorStrategyTest {
     }
 
     @Test
+    public void basicWritesUseDeclaredAndInstanceWidthsWithoutSerializer() {
+        StructAccessor accessor = accessor();
+        AccessorBean bean = new AccessorBean();
+        ByteBuf output = Unpooled.buffer();
+        try {
+            accessor.write(null, AccessorBean.class, AccessorBean.class, bean, output);
+            assertEquals(Integer.BYTES, output.writerIndex());
+
+            bean.setValue(new NarrowNullInt(Unpooled.EMPTY_BUFFER, ByteOrder.BIG_ENDIAN));
+            accessor.write(null, AccessorBean.class, AccessorBean.class, bean, output);
+            assertEquals(Integer.BYTES + Short.BYTES, output.writerIndex());
+
+            bean.setValue(new CInt(42));
+            accessor.write(null, AccessorBean.class, AccessorBean.class, bean, output);
+            assertEquals(0, output.readInt());
+            assertEquals(0, output.readShort());
+            assertEquals(42, output.readInt());
+            assertFalse(output.isReadable());
+        }
+        finally {
+            output.release();
+        }
+    }
+
+    public static final class NarrowNullInt extends CInt {
+        public NarrowNullInt(ByteBuf input, ByteOrder order) { super((Integer) null); }
+        @Override public int size() { return Short.BYTES; }
+    }
+
+    @Test
     public void factoryDoesNotReferenceRuntimeJavaCompiler() throws Exception {
         String resource = StructAccessorFactory.class.getSimpleName() + ".class";
         try (InputStream input = StructAccessorFactory.class.getResourceAsStream(resource)) {

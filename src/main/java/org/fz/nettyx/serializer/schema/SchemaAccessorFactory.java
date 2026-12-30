@@ -1,5 +1,7 @@
 package org.fz.nettyx.serializer.schema;
 
+import com.google.common.collect.Lists;
+import com.google.common.primitives.Primitives;
 import io.netty.buffer.ByteBuf;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -51,13 +53,13 @@ final class SchemaAccessorFactory
             descriptor(Object.class, MethodHandles.Lookup.class, String.class, Class.class, int.class), false);
 
     private static final Map<SchemaType, DirectWrite> DIRECT_WRITES = new IdentityHashMap<>(Map.of(
-            BasicSchemaType.INT8, new DirectWrite(Byte.class, byte.class, "byteValue", "writeByte", "writeByte"),
-            BasicSchemaType.INT16, new DirectWrite(Short.class, short.class, "shortValue", "writeShort", "writeShortLE"),
-            BasicSchemaType.INT32, new DirectWrite(Integer.class, int.class, "intValue", "writeInt", "writeIntLE"),
-            BasicSchemaType.INT64, new DirectWrite(Long.class, long.class, "longValue", "writeLong", "writeLongLE"),
-            BasicSchemaType.FLOAT, new DirectWrite(Float.class, float.class, "floatValue", "writeFloat", "writeFloatLE"),
-            BasicSchemaType.DOUBLE, new DirectWrite(Double.class, double.class, "doubleValue", "writeDouble", "writeDoubleLE"),
-            BasicSchemaType.BOOL, new DirectWrite(Boolean.class, boolean.class, "booleanValue", "writeBoolean", "writeBoolean")));
+            BasicSchemaType.INT8, new DirectWrite(byte.class, "writeByte", "writeByte"),
+            BasicSchemaType.INT16, new DirectWrite(short.class, "writeShort", "writeShortLE"),
+            BasicSchemaType.INT32, new DirectWrite(int.class, "writeInt", "writeIntLE"),
+            BasicSchemaType.INT64, new DirectWrite(long.class, "writeLong", "writeLongLE"),
+            BasicSchemaType.FLOAT, new DirectWrite(float.class, "writeFloat", "writeFloatLE"),
+            BasicSchemaType.DOUBLE, new DirectWrite(double.class, "writeDouble", "writeDoubleLE"),
+            BasicSchemaType.BOOL, new DirectWrite(boolean.class, "writeBoolean", "writeBoolean")));
 
     private final ClassWriter classFile = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
     private final List<Object> constants = new ArrayList<>();
@@ -70,7 +72,7 @@ final class SchemaAccessorFactory
      * @version 1.0
      * @since 2026-12-08
      */
-    private record DirectWrite(Class<?> wrapper, Class<?> primitive, String unbox, String bigEndian, String littleEndian) {}
+    private record DirectWrite(Class<?> primitive, String bigEndian, String littleEndian) {}
 
     static SchemaAccessor create(SchemaDefinition root)
     {
@@ -102,12 +104,10 @@ final class SchemaAccessorFactory
         if (fields.size() <= FIELDS_PER_ACCESSOR) {
             accessor = new SchemaAccessorFactory(accessors).generate(fields, schema.byteOrder(), lookup);
         } else {
-            int partCount = Math.ceilDiv(fields.size(), FIELDS_PER_ACCESSOR);
-            List<SchemaAccessor> parts = new ArrayList<>(partCount);
-            for (int part = 0; part < partCount; part++) {
-                int start = part * FIELDS_PER_ACCESSOR;
-                int end = start + Math.min(FIELDS_PER_ACCESSOR, fields.size() - start);
-                parts.add(new SchemaAccessorFactory(accessors).generate(fields.subList(start, end), schema.byteOrder(), lookup));
+            List<List<SchemaField>> chunks = Lists.partition(fields, FIELDS_PER_ACCESSOR);
+            List<SchemaAccessor> parts = new ArrayList<>(chunks.size());
+            for (List<SchemaField> chunk : chunks) {
+                parts.add(new SchemaAccessorFactory(accessors).generate(chunk, schema.byteOrder(), lookup));
             }
             accessor = new ChunkedAccessor(List.copyOf(parts));
         }
@@ -303,18 +303,20 @@ final class SchemaAccessorFactory
         DirectWrite scalar = DIRECT_WRITES.get(field.scalarType());
         if (scalar == null) return addFieldWrite(method, field, order);
 
+        Class<?> primitive = scalar.primitive();
+        Class<?> wrapper = Primitives.wrap(primitive);
         Label fallback = new Label();
         Label done = new Label();
         method.visitVarInsn(ALOAD, 4);
-        method.visitTypeInsn(INSTANCEOF, Type.getInternalName(scalar.wrapper()));
+        method.visitTypeInsn(INSTANCEOF, Type.getInternalName(wrapper));
         method.visitJumpInsn(IFEQ, fallback);
         method.visitVarInsn(ALOAD, 3);
-        loadValue(method, scalar.wrapper());
-        method.visitMethodInsn(INVOKEVIRTUAL, Type.getInternalName(scalar.wrapper()), scalar.unbox(),
-                               descriptor(scalar.primitive()), false);
+        loadValue(method, wrapper);
+        method.visitMethodInsn(INVOKEVIRTUAL, Type.getInternalName(wrapper), primitive.getName() + "Value",
+                               descriptor(primitive), false);
         method.visitMethodInsn(INVOKEVIRTUAL, BUFFER, order == ByteOrder.LITTLE_ENDIAN ? scalar.littleEndian() : scalar.bigEndian(),
-                               descriptor(ByteBuf.class, scalar.primitive() == byte.class || scalar.primitive() == short.class
-                                                         ? int.class : scalar.primitive()), false);
+                               descriptor(ByteBuf.class, primitive == byte.class || primitive == short.class
+                                                         ? int.class : primitive), false);
         method.visitInsn(POP);
         method.visitJumpInsn(GOTO, done);
         method.visitLabel(fallback);

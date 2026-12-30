@@ -78,6 +78,12 @@ public class StructMetadataMigrationTest
     }
 
     @Test
+    public void fieldDiscoveryReturnsNoFieldsForNullType()
+    {
+        assertEquals(0, StructField.fieldsOf(null).length);
+    }
+
+    @Test
     public void inheritedFieldsKeepSeparateEntriesForShadowedNames()
     {
         assertEquals(List.of("item", "parent"), Arrays.stream(StructField.fieldsOf(ComposedStruct.class))

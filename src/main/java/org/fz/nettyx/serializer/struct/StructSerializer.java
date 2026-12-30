@@ -3,6 +3,7 @@ package org.fz.nettyx.serializer.struct;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.fz.nettyx.exception.SerializeException;
 import org.fz.nettyx.exception.StructDefinitionException;
@@ -32,6 +33,7 @@ import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
  * @since 2021 /10/22 13:18
  */
 @SuppressWarnings("unchecked")
+@RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public final class StructSerializer implements Serializer {
 
@@ -43,11 +45,6 @@ public final class StructSerializer implements Serializer {
     public Type getType()
     {
         return root;
-    }
-
-    public StructSerializer(Type root)
-    {
-        this.root = root;
     }
 
     public static <T> T toStruct(

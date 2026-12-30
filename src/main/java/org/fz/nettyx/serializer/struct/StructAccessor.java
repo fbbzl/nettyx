@@ -1,11 +1,11 @@
 package org.fz.nettyx.serializer.struct;
 
 import io.netty.buffer.ByteBuf;
+import org.fz.nettyx.exception.TypeJudgmentException;
 import org.fz.nettyx.serializer.struct.StructContext.StructDefinition.StructField;
 import org.fz.nettyx.serializer.struct.annotation.ToArray;
 import org.fz.nettyx.serializer.struct.basic.Basic;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 
 import static org.fz.nettyx.serializer.struct.annotation.ToArray.ToArrayHandler.getComponentType;
@@ -43,12 +43,15 @@ public interface StructAccessor
                 StructField field,
                 ByteBuf buf)
         {
-            StructFieldHandler<Annotation> handler = field.handler();
             Type fieldType = field.type(actualStructType);
             if (field.annotation() instanceof ToArray toArray)
                 return readArray(serializer, root, field, fieldType, buf, toArray);
-            else
-                return handler.doRead(serializer, root, struct, field, fieldType, buf, field.annotation());
+
+            StructFieldHandler handler = field.handler();
+            if (handler != null) return handler.doRead(serializer, root, struct, field, fieldType, buf);
+            if (serializer.isBasic(fieldType)) return serializer.readBasic((Class<?>) fieldType, field.byteOrder(), buf);
+            if (serializer.isStruct(fieldType)) return serializer.readStruct(fieldType, buf);
+            throw new TypeJudgmentException(field.wrapped());
         }
 
         public static void writeField(
@@ -60,13 +63,27 @@ public interface StructAccessor
                 Object value,
                 ByteBuf buf)
         {
-            StructFieldHandler<Annotation> handler = field.handler();
             Type fieldType = field.type(actualStructType);
             if (field.annotation() instanceof ToArray toArray) {
                 writeArray(serializer, root, field, fieldType, value, buf, toArray);
                 return;
             }
-            handler.doWrite(serializer, root, struct, field, fieldType, value, buf, field.annotation());
+
+            StructFieldHandler handler = field.handler();
+            if (handler != null) {
+                handler.doWrite(serializer, root, struct, field, fieldType, value, buf);
+                return;
+            }
+            if (serializer.isBasic(fieldType)) {
+                if (value == null) buf.writeZero(StructContext.getBasicSize(fieldType));
+                else               serializer.writeBasic((Basic<?>) value, field.byteOrder(), buf);
+                return;
+            }
+            if (serializer.isStruct(fieldType)) {
+                serializer.writeStruct(fieldType, value != null ? value : StructSerializer.newStruct(fieldType), buf);
+                return;
+            }
+            throw new TypeJudgmentException(field.wrapped());
         }
 
         private static Object readArray(

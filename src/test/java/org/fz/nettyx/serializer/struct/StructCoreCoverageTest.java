@@ -4,7 +4,6 @@ import com.google.common.reflect.TypeToken;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.fz.nettyx.beanmodel.support.BigEndianLeaf;
-import org.fz.nettyx.beanmodel.support.ConcreteStructHolder;
 import org.fz.nettyx.beanmodel.valid.AccessorBean;
 import org.fz.nettyx.codec.model.GenericBox;
 import org.fz.nettyx.codec.model.GenericPair;
@@ -41,7 +40,8 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.UnaryOperator;
 
-import static org.fz.nettyx.serializer.struct.StructFieldHandler.DEFAULT_STRUCT_FIELD_HANDLER;
+import static org.fz.nettyx.serializer.struct.StructAccessor.FieldAccessor.readField;
+import static org.fz.nettyx.serializer.struct.StructAccessor.FieldAccessor.writeField;
 import static org.fz.nettyx.serializer.struct.StructContext.getStructDefinition;
 import static org.junit.Assert.*;
 
@@ -57,8 +57,8 @@ public class StructCoreCoverageTest {
     @BeforeClass
     public static void scanModels() {
         new StructContext("org.fz.nettyx.beanmodel.support",
-                          "org.fz.nettyx.beanmodel.valid",
-                          "org.fz.nettyx.codec.model");
+                           "org.fz.nettyx.beanmodel.valid",
+                           "org.fz.nettyx.codec.model");
     }
 
     @Test
@@ -269,36 +269,38 @@ public class StructCoreCoverageTest {
     }
 
     @Test
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    public void defaultFieldHandlerReadsAndWritesEveryCategory() {
-        StructField basicField = field(AccessorBean.class, "value");
-        StructField structField = field(ConcreteStructHolder.class, "leaf");
-        StructFieldHandler handler = DEFAULT_STRUCT_FIELD_HANDLER;
-        StructSerializer serializer = new StructSerializer(AccessorBean.class);
-        assertTrue(handler.isSingleton());
+    public void unannotatedGenericFieldReadsAndWritesByResolvedType() {
+        StructField field = field(GenericBox.class, "value");
+        assertNull(field.handler());
+        Type basic = new TypeToken<GenericBox<CInt>>() {}.getType();
+        Type struct = new TypeToken<GenericBox<BigEndianLeaf>>() {}.getType();
+        Type invalid = new TypeToken<GenericBox<String>>() {}.getType();
+        StructSerializer basicSerializer = new StructSerializer(basic);
+        StructSerializer structSerializer = new StructSerializer(struct);
+        StructSerializer invalidSerializer = new StructSerializer(invalid);
 
-        ByteBuf basicInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 8});
+        byte[] nativeEight = ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.nativeOrder()).putInt(8).array();
+        ByteBuf basicInput = Unpooled.wrappedBuffer(nativeEight);
         ByteBuf structInput = Unpooled.wrappedBuffer(new byte[]{0, 0, 0, 9});
         ByteBuf output = Unpooled.buffer();
         try {
-            assertEquals(Integer.valueOf(8), ((CInt) handler.doRead(serializer, AccessorBean.class, null,
-                    basicField, CInt.class, basicInput, null)).value());
-            assertEquals(Integer.valueOf(9), ((BigEndianLeaf) handler.doRead(serializer, ConcreteStructHolder.class,
-                    null, structField, BigEndianLeaf.class, structInput, null)).getValue().value());
+            CInt number = (CInt) readField(basicSerializer, basic, null, basic, field, basicInput);
+            BigEndianLeaf leaf = (BigEndianLeaf) readField(structSerializer, struct, null, struct, field, structInput);
+            assertEquals(Integer.valueOf(8), number.value());
+            assertEquals(Integer.valueOf(9), leaf.getValue().value());
             assertThrows(TypeJudgmentException.class,
-                         () -> handler.doRead(serializer, AccessorBean.class, null, basicField,
-                                              String.class, Unpooled.EMPTY_BUFFER, null));
+                         () -> readField(invalidSerializer, invalid, null, invalid, field, Unpooled.EMPTY_BUFFER));
 
-            handler.doWrite(serializer, AccessorBean.class, null, basicField, CInt.class, new CInt(10), output, null);
-            handler.doWrite(serializer, AccessorBean.class, null, basicField, CInt.class, null, output, null);
-            handler.doWrite(serializer, ConcreteStructHolder.class, null, structField,
-                            BigEndianLeaf.class, leaf(11), output, null);
-            handler.doWrite(serializer, ConcreteStructHolder.class, null, structField,
-                            BigEndianLeaf.class, null, output, null);
+            writeField(basicSerializer, basic, null, basic, field, new CInt(10), output);
+            writeField(basicSerializer, basic, null, basic, field, null, output);
+            writeField(structSerializer, struct, null, struct, field, leaf(11), output);
+            writeField(structSerializer, struct, null, struct, field, null, output);
             assertThrows(TypeJudgmentException.class,
-                         () -> handler.doWrite(serializer, AccessorBean.class, null, basicField,
-                                               String.class, "bad", output, null));
-            assertEquals(16, output.readableBytes());
+                         () -> writeField(invalidSerializer, invalid, null, invalid, field, "bad", output));
+            byte[] expected = ByteBuffer.allocate(4 * Integer.BYTES)
+                    .order(ByteOrder.nativeOrder()).putInt(10).putInt(0)
+                    .order(ByteOrder.BIG_ENDIAN).putInt(11).putInt(0).array();
+            assertArrayEquals(expected, bytes(output));
         }
         finally {
             basicInput.release();
@@ -314,7 +316,7 @@ public class StructCoreCoverageTest {
         assertEquals(TestHandlerAnnotation.class,
                      StructScannerTestSupport.invoke("getTargetAnnotationType", Class.class, InheritedHandler.class));
         assertNull(StructScannerTestSupport.invoke("getTargetAnnotationType", Class.class, GenericHandler.class));
-        assertNull(StructScannerTestSupport.invoke("getTargetAnnotationType", Class.class, StructFieldHandler.class));
+        assertNull(StructScannerTestSupport.invoke("getTargetAnnotationType", Class.class, AnnotatedStructFieldHandler.class));
     }
 
     @Test
@@ -323,7 +325,7 @@ public class StructCoreCoverageTest {
         assertTrue(StructScannerTestSupport.invoke("isScannableClass", Class.class, AccessorBean.class));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, String.class));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, Integer.class));
-        assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, StructFieldHandler.class));
+        assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, AnnotatedStructFieldHandler.class));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, AbstractCoverageStruct.class));
         assertFalse(StructScannerTestSupport.invoke("isScannableClass", Class.class, null));
         StructScannerTestSupport.invoke("scanBasic", Set.class, Set.of(String.class, Basic.class));
@@ -495,8 +497,8 @@ public class StructCoreCoverageTest {
      * @version 1.0
      * @since 2026-07-29
      */
-    private static class MultiInterfaceHandler
-            implements Comparable<MultiInterfaceHandler>, StructFieldHandler<TestHandlerAnnotation> {
+    private static class MultiInterfaceHandler extends GenericHandler<TestHandlerAnnotation>
+            implements Comparable<MultiInterfaceHandler>, AnnotatedStructFieldHandler<TestHandlerAnnotation> {
         @Override
         public int compareTo(MultiInterfaceHandler other) {
             return 0;
@@ -510,7 +512,28 @@ public class StructCoreCoverageTest {
      * @version 1.0
      * @since 2026-07-29
      */
-    private static class GenericHandler<A extends Annotation> implements StructFieldHandler<A> {
+    private static class GenericHandler<A extends Annotation> implements AnnotatedStructFieldHandler<A> {
+        @Override
+        public boolean isSingleton() {
+            return false;
+        }
+
+        @Override
+        public void doValid(A annotation, Field field) {
+            // Scanner tests only inspect the handler's annotation type.
+        }
+
+        @Override
+        public Object doRead(StructSerializer serializer, Type root, Object struct, StructField field,
+                             Type fieldType, ByteBuf reading, A annotation) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void doWrite(StructSerializer serializer, Type root, Object struct, StructField field,
+                            Type fieldType, Object value, ByteBuf writing, A annotation) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     /**

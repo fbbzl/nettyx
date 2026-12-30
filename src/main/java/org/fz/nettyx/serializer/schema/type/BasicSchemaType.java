@@ -1,5 +1,6 @@
 package org.fz.nettyx.serializer.schema.type;
 
+import com.google.common.primitives.UnsignedLong;
 import io.netty.buffer.ByteBuf;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -170,8 +171,7 @@ public final class BasicSchemaType implements SchemaType
         int readableBytes = buffer.readableBytes();
         if (readableBytes < Long.BYTES) throw new TooLessBytesException(Long.BYTES, readableBytes);
         long bits = order == ByteOrder.LITTLE_ENDIAN ? buffer.readLongLE() : buffer.readLong();
-        BigInteger value = BigInteger.valueOf(bits & Long.MAX_VALUE);
-        return bits < 0 ? value.setBit(Long.SIZE - 1) : value;
+        return UnsignedLong.fromLongBits(bits).bigIntegerValue();
     }
 
     private static void writeShort(ByteBuf buffer, ByteOrder order, int value)

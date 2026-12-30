@@ -1,5 +1,6 @@
 package org.fz.nettyx.serializer.struct.basic.c.unsigned;
 
+import com.google.common.primitives.UnsignedLong;
 import io.netty.buffer.ByteBuf;
 import org.fz.nettyx.exception.TooLessBytesException;
 import org.fz.nettyx.serializer.struct.basic.c.CBasic;
@@ -60,8 +61,7 @@ public class CuLong8 extends CBasic<BigInteger> {
         long rawBits = byteOrder == ByteOrder.LITTLE_ENDIAN
                        ? readingBuf.readLongLE()
                        : readingBuf.readLong();
-        BigInteger value = BigInteger.valueOf(rawBits & Long.MAX_VALUE);
-        return rawBits < 0 ? value.setBit(Long.SIZE - 1) : value;
+        return UnsignedLong.fromLongBits(rawBits).bigIntegerValue();
     }
 
     @Override
